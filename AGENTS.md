@@ -1,5 +1,33 @@
 # Regras deste repositório
 
+## O jogo novo (desde 14/12/2026)
+
+O PokePixel trocou de motor. Não existe mais `window.PokeIdle`, `SceneManager` nem as janelas do
+jogo antigo. O código da 1.41 está em `legado/` (fora do manifest e do pacote) e é **referência**,
+não código vivo. Uma ferramenta volta assim:
+
+1. reescreve-se na raiz, falando com o jogo por `PPX.jogo.chamar(metodo, params)` e
+   `PPX.jogo.ouvir(evento, fn)` — nunca pelo DOM do jogo quando há chamada que sirva;
+2. o método entra em `PERMITIDOS` (ou numa ação em `ACOES`) no `jogo-main.js`. Cada linha ali é uma
+   coisa que a extensão passa a poder fazer na conta de quem a usa: conta, senha, e-mail, mercado,
+   dinheiro de verdade, troca, correio e chat não entram;
+3. o id entra em `NO_JOGO_NOVO` no `nucleo.js`, o arquivo no `manifest.json`, e os testes em
+   `testes/` (os da 1.41 ficam em `legado/testes/`);
+4. mede-se no jogo antes de dar por feita.
+
+Quatro coisas do jogo novo que já custaram caro:
+
+- **O servidor limita por método** (~4 a 5 de rajada, depois ~1/s, partilhado com o próprio jogo).
+  A ponte espaça e repete; não a contorne chamando o cliente por fora dela.
+- **Onde o jogo tem um store que faz a tela acompanhar, use o store.** A caçada entra pelo
+  `enter(spot)` do store, que faz o treinador viajar; a chamada crua deixaria tela e servidor a
+  discordar.
+- **Um `false` do store não é recusa.** "Aguarde N s para trocar de caçada" passa sozinho; a ponte lê
+  o aviso e devolve `espera`. Tomar espera por recusa fez a primeira Escada saltar cinco caçadas.
+- **Quando o servidor empurra o estado, use o empurrão.** `team.updated` traz `{ slots, team }`;
+  reler `team.slots` a cada evento gasta o limite à toa.
+
+
 ## Toda automação passa pela fila
 
 **Qualquer ferramenta que aja sozinha no jogo tem de pedir a vez antes de agir.** Não é só para as
@@ -55,7 +83,7 @@ try {
    mostrar (`vez.nome(id)`), nunca com o identificador interno.
 
 A fila está em `nucleo.js`, no bloco "a vez". O que ela promete está medido em
-`testes/banca-vez.html`, que atravessa um F5 de verdade — e que acusa a falha quando a proteção da
+`legado/testes/banca-vez.html` (banca da 1.41), que atravessa um F5 de verdade — e que acusa a falha quando a proteção da
 travessia é removida. Os guardas de código estão em `testes/vez.test.mjs`.
 
 ## Toda agenda passa pelo calendário

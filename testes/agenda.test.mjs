@@ -7,7 +7,7 @@
 // Rode com: node --test testes/*.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // Lido sem os \r: a arvore de trabalho do Windows vem em CRLF e a da CI em LF, e um guarda que
@@ -205,8 +205,8 @@ test('o resumo diz a agenda em uma linha, em portugues', () => {
 
 test('o calendario e um so, e as tres ferramentas usam ele', () => {
   const ler = (f) =>
-    readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  for (const arquivo of ['venda-rapida.js', 'loja-rapida.js', 'gym.js']) {
+    readFileSync(new URL(existsSync(new URL(`../${f}`, import.meta.url)) ? `../${f}` : `../legado/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  for (const arquivo of ['venda-rapida.js', 'legado/loja-rapida.js', 'gym.js']) {
     const fonte = ler(arquivo);
     assert.match(fonte, /PPX\?\.agenda/, `${arquivo} não usa o calendário partilhado`);
     // O editor é um só, montado pelo calendário: listas atrás de um botão que mostra o que já
@@ -224,9 +224,10 @@ test('o calendario e um so, e as tres ferramentas usam ele', () => {
   }
   // E o calendário é carregado antes de quem o usa.
   const manifest = JSON.parse(ler('manifest.json'));
-  const bloco = manifest.content_scripts.find((b) => b.js.includes('gym.js'));
-  assert.ok(bloco.js.indexOf('agenda.js') >= 0, 'agenda.js não está no manifest');
-  for (const quem of ['venda-rapida.js', 'loja-rapida.js', 'gym.js'])
+  const bloco = manifest.content_scripts.find((b) => b.js.includes('agenda.js'));
+  assert.ok(bloco, 'agenda.js não está no manifest');
+  // Só as que já voltaram para o jogo novo estão no manifest; as outras esperam em legado/.
+  for (const quem of ['venda-rapida.js', 'loja-rapida.js', 'gym.js'].filter((q) => bloco.js.includes(q)))
     assert.ok(
       bloco.js.indexOf('agenda.js') < bloco.js.indexOf(quem),
       `agenda.js tem de carregar antes de ${quem}`,
@@ -256,7 +257,7 @@ test('um painel que hospeda a agenda nao pode estreitar a propria coluna', () =>
   // **Medido em 05/11/2026**: a genética punha a agenda num `display: grid`, e um item de grelha
   // tem `min-width: auto` — a caixa aberta esticava a coluna e passava 7 px pela borda direita do
   // painel. `minmax(0, 1fr)` é o que prende a coluna à largura de quem a contém.
-  const genetica = readFileSync(new URL('../genetica.js', import.meta.url), 'utf8');
+  const genetica = readFileSync(new URL('../legado/genetica.js', import.meta.url), 'utf8');
   const corpo = genetica.slice(genetica.indexOf('#lioncode-genetica .corpo{'));
   assert.match(corpo.slice(0, corpo.indexOf('}')), /grid-template-columns:minmax\(0,1fr\)/);
 });

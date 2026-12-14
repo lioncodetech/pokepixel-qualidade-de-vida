@@ -14,7 +14,7 @@
 // Rode com: node --test testes/*.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // Lido sem os \r: a arvore de trabalho do Windows vem em CRLF e a da CI em LF, e um guarda que
@@ -25,7 +25,7 @@ new Function('module', fonte)(caixa);
 const config = caixa.exports;
 
 const ler = (nome) =>
-  readFileSync(new URL(`../${nome}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  readFileSync(new URL(existsSync(new URL(`../${nome}`, import.meta.url)) ? `../${nome}` : `../legado/${nome}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 /** O corpo de uma propriedade do objeto passado a `montarBotoes`, do nome dela até o próximo. */
 const trecho = (codigo, de, ate) =>
   codigo.slice(codigo.indexOf(de), codigo.indexOf(ate, codigo.indexOf(de)));
@@ -73,7 +73,7 @@ test('o nome do arquivo leva a data, para nao haver dois iguais sem se saber qua
 test('o carimbo da ultima rodada nao viaja com a configuracao', () => {
   // Importar o `ultima` de outra conta faria a janela de hoje passar por já usada, e a rodada de
   // hoje simplesmente não aconteceria — sem erro nenhum na tela.
-  for (const arquivo of ['venda-rapida.js', 'loja-rapida.js']) {
+  for (const arquivo of ['legado/venda-rapida.js', 'legado/loja-rapida.js']) {
     const codigo = ler(arquivo);
     const coletar = trecho(codigo, 'coletar: () => {', 'aplicar: (dados)');
     assert.match(
@@ -90,9 +90,9 @@ test('o retrato do jogo fica nesta conta: so a escolha da pessoa viaja', () => {
   // Catálogo, estoque, saldo e a contagem da última lista são o que a extensão descobriu **nesta**
   // conta. Levá-los para outra seria mostrar lá números que não são de lá.
   const casos = [
-    ['venda-rapida.js', ['CHAVE_LISTA'], ['CHAVE_CONFIRMA', 'CHAVE_ITENS']],
+    ['legado/venda-rapida.js', ['CHAVE_LISTA'], ['CHAVE_CONFIRMA', 'CHAVE_ITENS']],
     [
-      'loja-rapida.js',
+      'legado/loja-rapida.js',
       ['CHAVE_CATALOGO', 'CHAVE_ESTOQUE', 'CHAVE_SALDO'],
       ['CHAVE_QTD', 'CHAVE_CONFIRMA'],
     ],
@@ -110,8 +110,8 @@ test('nao se importa configuracao no meio de uma rodada', () => {
   // Trocar o teto, o lote ou os alvos com a automação já a correr por eles seria mudar as regras
   // no meio do jogo — e a venda não tem desfazer.
   const casos = [
-    ['venda-rapida.js', /if \(emVenda\) throw new Error/],
-    ['loja-rapida.js', /if \(emCompra \|\| comprandoTudo\)\s*\n?\s*throw new Error/],
+    ['legado/venda-rapida.js', /if \(emVenda\) throw new Error/],
+    ['legado/loja-rapida.js', /if \(emCompra \|\| comprandoTudo\)\s*\n?\s*throw new Error/],
   ];
   for (const [arquivo, espera] of casos)
     assert.match(trecho(ler(arquivo), 'aplicar: (dados)', 'avisar: (frase)'), espera, arquivo);
@@ -120,11 +120,11 @@ test('nao se importa configuracao no meio de uma rodada', () => {
 test('o que chega de fora e lido como se viesse de fora', () => {
   // Um arquivo editado à mão não pode virar um teto de "abc", uma raridade que esta extensão não
   // vende, nem um alvo negativo.
-  const venda = trecho(ler('venda-rapida.js'), 'aplicar: (dados)', 'avisar: (frase)');
+  const venda = trecho(ler('legado/venda-rapida.js'), 'aplicar: (dados)', 'avisar: (frase)');
   assert.match(venda, /TRAVADAS\.has\(n\)/, 'as raridades travadas não entram por arquivo');
   assert.match(venda, /entre\(dados\.teto, 1, 9999/, 'o teto é limitado na entrada');
   assert.match(venda, /entre\(dados\.lote, 1, 500/, 'o lote é limitado na entrada');
-  const loja = trecho(ler('loja-rapida.js'), 'aplicar: (dados)', 'avisar: (frase)');
+  const loja = trecho(ler('legado/loja-rapida.js'), 'aplicar: (dados)', 'avisar: (frase)');
   assert.match(loja, /Number\.isFinite\(alvo\) && alvo >= 0/, 'alvo tem de ser número não negativo');
 });
 

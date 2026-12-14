@@ -10,24 +10,21 @@
 // Esta banca existe para a próxima pessoa não voltar a escrever um hex no sítio errado.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
-const ler = (nome) => readFileSync(new URL(`../${nome}`, import.meta.url), 'utf8');
+const ler = (nome) => readFileSync(new URL(existsSync(new URL(`../${nome}`, import.meta.url)) ? `../${nome}` : `../legado/${nome}`, import.meta.url), 'utf8');
 
 /** Um painel por ficheiro, com a id que ele usa na página. */
 const PAINEIS = [
-  ['arena.js', 'lioncode-arena'],
-  ['cacadas.js', 'lioncode-cacadas'],
-  ['escada.js', 'lioncode-escada'],
-  ['eventos.js', 'lioncode-eventos'],
-  ['gym.js', 'lioncode-gym'],
+  ['legado/arena.js', 'lioncode-arena'],
+  ['legado/eventos.js', 'lioncode-eventos'],
+  ['legado/gym.js', 'lioncode-gym'],
   ['ilhas.js', 'lioncode-ilhas'],
-  ['layout-padrao.js', 'lioncode-layout-padrao'],
-  ['loja-rapida.js', 'lioncode-loja-rapida'],
-  ['rampage.js', 'lioncode-rampage'],
-  ['raridades.js', 'lioncode-raridades'],
-  ['times.js', 'lioncode-times'],
-  ['venda-rapida.js', 'lioncode-venda-rapida'],
+  ['legado/layout-padrao.js', 'lioncode-layout-padrao'],
+  ['legado/loja-rapida.js', 'lioncode-loja-rapida'],
+  ['legado/rampage.js', 'lioncode-rampage'],
+  ['legado/raridades.js', 'lioncode-raridades'],
+  ['legado/venda-rapida.js', 'lioncode-venda-rapida'],
 ];
 
 /** A regra de raiz do painel: do `#id {` até ao `}` que a fecha. */
@@ -140,9 +137,23 @@ test('o painel do ginasio e mostrado sem matar a propria coluna', () => {
   // preso, só o corpo a rolar. Um `block` escrito no `mostrar` ganha à folha — e então o tecto só
   // cortava o conteúdo. **Medido em 05/11/2026**, numa tela de 420: painel 384, corpo 626, com o
   // fim inalcançável. É o único painel do pacote com esta arquitetura; os outros são bloco.
-  const gym = ler('gym.js');
+  const gym = ler('legado/gym.js');
   assert.match(gym, /painel\.style\.display = aVista \? '' : 'none';/);
   assert.doesNotMatch(gym, /painel\.style\.display = aVista \? 'block'/);
   const corpo = gym.slice(gym.indexOf('#lioncode-gym .corpo { overflow-y'));
   assert.match(corpo.slice(0, corpo.indexOf('}')), /min-height: 0/);
+});
+
+test('a janela partilhada do jogo novo usa os valores partilhados e tem tecto', () => {
+  // Times, Caçadas e Escada (refeitos em 14/12/2026) não desenham a própria janela: usam a do
+  // `painel.js`. A regra dela vale pelas três.
+  const fonte = ler('painel.js');
+  const raiz = fonte.slice(fonte.indexOf('.ppx-painel{'), fonte.indexOf('}', fonte.indexOf('.ppx-painel{')));
+  for (const v of ['--ppx-fundo', '--ppx-texto', '--ppx-borda', '--ppx-raio', '--ppx-fonte', '--ppx-sombra', '--ppx-teto'])
+    assert.ok(raiz.includes(`var(${v})`), `.ppx-painel não usa ${v}`);
+  assert.match(raiz, /overflow:auto/);
+  // Medido em 14/12/2026 nas Caçadas: um item de grelha tem `min-width: auto`, e a linha com um
+  // nome comprido empurrou Ir e × para fora da janela. É a mesma lição da agenda, de 05/11/2026.
+  assert.match(fonte, /\.ppx-painel \.lista\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  for (const f of ['times.js', 'cacadas.js', 'escada.js']) assert.match(ler(f), /PPX\.painel\(\{/, `${f} usa a janela partilhada`);
 });

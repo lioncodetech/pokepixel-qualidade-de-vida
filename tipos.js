@@ -244,7 +244,33 @@
       );
   };
 
-  const API = { TIPOS, TABELA, contra, levaDe, daCom, golpesDe, avaliar, escolher };
+  /**
+   * A região de uma espécie, pelo número da Pokédex.
+   *
+   * POR QUE ISTO. No jogo novo (14/12/2026) um mapa de caçada mistura espécies de regiões
+   * diferentes — a Pedra II tem Omanyte (Kanto) e Lileep (Hoenn) — e a região que vale é a da
+   * ESPÉCIE: medido, com só Kanto aberta o jogo aceitou Omanyte e recusou Lileep no mesmo mapa,
+   * com "Vença a Elite 4 da região anterior para caçar nesta região.". O lugar de caçada não diz a
+   * região; o `dex` diz, e as faixas são as da Pokédex nacional.
+   */
+  const REGIOES = [
+    [151, 'kanto'],
+    [251, 'johto'],
+    [386, 'hoenn'],
+    [493, 'sinnoh'],
+    [649, 'unova'],
+    [721, 'kalos'],
+    [809, 'alola'],
+    [905, 'galar'],
+    [1025, 'paldea'],
+  ];
+  const regiaoDoDex = (dex) => {
+    const n = Number(dex);
+    if (!Number.isFinite(n) || n < 1) return '';
+    return REGIOES.find(([ate]) => n <= ate)?.[1] || '';
+  };
+
+  const API = { TIPOS, TABELA, contra, levaDe, daCom, golpesDe, avaliar, escolher, regiaoDoDex };
 
   if (typeof globalThis.PPX === 'object' && globalThis.PPX) globalThis.PPX.tipos = API;
   // Para o teste de mesa: `new Function('module', fonte)`. Ver `testes/tipos.test.mjs`.

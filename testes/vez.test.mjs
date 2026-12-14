@@ -7,13 +7,13 @@
 // Rode com: node --test testes/*.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // Lido sem os \r: a arvore de trabalho do Windows vem em CRLF e a da CI em LF, e um guarda que
 // casa duas linhas seguidas da' fonte so' falhava de um dos lados. Oito deles, em 26/10/2026.
 const ler = (arquivo) =>
-  readFileSync(new URL(`../${arquivo}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  readFileSync(new URL(existsSync(new URL(`../${arquivo}`, import.meta.url)) ? `../${arquivo}` : `../legado/${arquivo}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const semComentarios = (texto) =>
   texto
     .split('\n')
@@ -21,9 +21,9 @@ const semComentarios = (texto) =>
     .join('\n');
 
 const nucleo = semComentarios(ler('nucleo.js'));
-const gym = semComentarios(ler('gym.js'));
-const venda = semComentarios(ler('venda-rapida.js'));
-const loja = semComentarios(ler('loja-rapida.js'));
+const gym = semComentarios(ler('legado/gym.js'));
+const venda = semComentarios(ler('legado/venda-rapida.js'));
+const loja = semComentarios(ler('legado/loja-rapida.js'));
 
 test('as tres ferramentas que agem sozinhas passam pela fila', () => {
   // Antes disto cada uma só se protegia de si mesma — a venda não começava duas vendas, o ginásio
@@ -134,7 +134,13 @@ const NA_FILA = [
 const FORA = {
   'nucleo.js': 'é a própria fila, e o menu',
   'nucleo-main.js': 'ponte para o mundo da página, não age',
+  'jogo-main.js':
+    'ponte para o cliente do jogo novo: repassa o pedido de quem chama, e quem chama para agir já tem a vez',
   'agenda.js': 'calendário puro: diz quando, nunca age',
+  'lugares.js':
+    'peça: lê os lugares de caçada e entra num quando quem chama pede — e quem chama (Caçadas, Escada) já tem a vez',
+  'painel.js':
+    'a janelinha partilhada; o `esperarAVez` que ela publica é a fila, escrita uma vez para quem age',
   'config.js': 'exporta e importa configuração; não toca no jogo, só no armazenamento',
   'telegram.js':
     'manda recado para fora do computador; não toca no jogo — e um aviso não pode ficar atrás de uma caçada na fila',
@@ -177,7 +183,7 @@ test('toda ferramenta nova escolhe um lado da fila', () => {
     if (NA_FILA.includes(nome)) {
       assert.match(
         ler(nome),
-        /PPX\?\.vez|PPX\.vez/,
+        /PPX\?\.vez|PPX\.vez|PPX\.esperarAVez/,
         `${nome} age sozinha no jogo e não pede a vez — ver AGENTS.md`,
       );
       continue;

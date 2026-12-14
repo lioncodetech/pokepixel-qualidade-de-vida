@@ -1,5 +1,178 @@
 # PokePixel — qualidade de vida
 
+## 2.0 — o jogo novo
+
+Em dezembro de 2026 o PokePixel trocou de motor: saiu o jogo antigo e entrou um cliente novo, com
+outra tela e outra forma de falar com o servidor. Nada do que a 1.41 usava ficou de pé, e o jogo
+recomeçou do zero: os times e os atalhos guardados na 1.41 apontam para Pokémon e caçadas que não
+existem na conta nova. Por isso a 2.0 é uma reescrita, ferramenta a ferramenta.
+
+**Já refeitas para o jogo novo:** Times, Caçadas, Escada de caçadas, Loja rápida, Venda rápida, Ginásio do dia, Rampage, Eventos, Cassino, Ocultar popups, Raridades, Sem gráfico, Layout padrão, Arena de Defesa e Senha.
+
+**Ainda não vistas rodando de verdade no jogo novo:** a luta do Ginásio, o ataque da Arena, a
+entrada na Rampage e no World Boss, a venda de Pokémon e o "Colar login" da Senha. A conta usada
+nas medições não tinha equipe nem defesa para isso, e vender não se desfaz. A leitura de cada uma
+foi conferida ao vivo, e as regras de segurança estão nos testes; o primeiro uso real, olhe junto.
+
+**O jogo novo agora faz sozinho:** Awakening e Genética viraram um sistema só, de Shards —
+sacrificar Pokémon (até 250 de uma vez) e refinar a qualidade com uma roleta —, e a tela do próprio
+jogo já faz em lote, inclusive "refinar até uma meta" com teto de Shards; cada giro cobra dólares e
+corre numa fila de tarefas do servidor. Refazer isso por fora seria duplicar o jogo com risco de
+apagar ou gastar errado, então não volta. A extração genética é a opção "Transformar capturas em
+Shard" do Auto-Helper.
+
+**Ainda por refazer:** Ilhas Lendárias (o mais parecido é o Arquipélago Laranja, do Nv. 60),
+e Expedição (não existe mais; o Telegram só servia para ela). Enquanto
+não voltam, o menu (Alt+Q) mostra-as com "sendo refeita para o jogo novo", e elas não arrancam. O
+código da 1.41 está em `legado/`, como referência, e não entra no pacote.
+
+**O Auto-Helper do jogo novo** faz sozinho, para todos, poção, reviver, troca do Pokémon desmaiado e
+captura de Pokémon normais. A venda automática exige VIP Hunt ou a Licença de Auto Venda, e a compra
+automática ("Auto Refil") é exclusiva do VIP Hunt — por isso a Loja rápida e a Venda rápida ainda
+fazem falta a quem não tem VIP.
+
+### Times
+
+Guarda a equipe com um nome e volta a ela num clique. Os times desta ferramenta não têm limite e
+não mexem nos cinco times salvos do próprio jogo. A troca usa as chamadas do jogo (`team.replace`,
+`team.add`, `team.remove`, `team.reorder`) e só se dá por feita quando a equipe lida de volta do
+servidor bate com a pedida. Uma troca de seis por seis é feita só com trocas no lugar, sem passar
+por equipe vazia nem por sete.
+
+Uma regra do jogo novo: **só um Pokémon de cada espécie na equipe** ("Você só pode equipar um
+Pokémon de cada espécie.").
+
+### Loja rápida
+
+A loja do Mark virou, no jogo novo, a aba **Dólar** da Loja. A Loja rápida mostra os mesmos itens —
+Pokébolas, Poções, Revives e o Ticket do Arquipélago —, com o preço e quanto você tem, e compra
+cada um na quantidade que você deixar escrita ao lado (guardada por item). Por padrão pede
+confirmação com o total antes de gastar; dá para desligar.
+
+Compra pela mesma chamada do botão Comprar do jogo (`shop.buy`), lendo o saldo na hora: nunca pede
+mais do que o saldo paga, e nunca mais de 10.000 de uma vez. Só dá a compra por feita se o saldo
+baixou. Medido em 14/12/2026: 1 Poké Ball, de 762 para 763, e o saldo de $14.803 para $14.798.
+
+Não compra sozinha. A reposição automática é o que o jogo vende como VIP; fica para quando o dono
+decidir.
+
+### Venda rápida
+
+Vende da mochila e do depósito os Pokémon das qualidades marcadas, até um nível e, se quiser, até
+um IV total. **Procurar** só lê e mostra o que iria e quanto rende; **Vender** relê e vende, em lotes
+de até 250 (o máximo do jogo), e só dá por feito se o saldo subiu. A venda fica na **Recompra** da
+loja do jogo. Pode rodar sozinha a cada tantos minutos ou em horários.
+
+Nunca vão: épico, lendário e mítico; shiny; travados; o inicial; Ditto; a equipe; quem está num time
+guardado no Times; e os Pokémon trazidos da conta antiga enquanto o jogo os mantém presos.
+Vender itens ainda não: o formato da chamada não foi medido.
+
+### Ginásio do dia
+
+Lê os ginásios abertos hoje nas regiões que a conta já abriu, diz o que falta para cada um (o jogo
+novo pede equipe de 3 a 6 Pokémon e nível mínimo) e desafia só com a **tentativa grátis** do dia.
+Nunca paga, nem com dólar nem com diamante. Sai da caçada, monta o time escolhido, luta, e devolve
+time e caçada. Pode rodar sozinho em horários.
+
+### Rampage
+
+Mostra o elemento e os chefes do dia, as tentativas e o dano. **Entrar agora** faz uma tentativa
+com o time de Rampage salvo no jogo (ele é separado da equipe de caçada) e volta para a caçada no
+fim. Pode rodar sozinha, uma tentativa por janela de horário.
+
+### Eventos
+
+Resgata o presente diário, as missões concluídas (de hora em hora) e entra na raid do World Boss
+quando ela abre. Cada coisa tem a sua caixa; nada disso gasta.
+
+### Cassino
+
+Compra Eevees misteriosas em lotes de até 10, até a quantidade pedida, sem passar do saldo, e
+confere cada compra pelo saldo. Em 14/12/2026 o Cassino estava fechado no jogo.
+
+### Raridades
+
+Todos os Pokémon numa lista, com a qualidade (×1,22 a ×2,6), o IV e onde estão. Só lê.
+
+### Arena de Defesa
+
+Faz os **ataques grátis** do dia (5) contra o rival de menor poder ainda não enfrentado, com a equipe
+ou um time do Times, e pode rodar sozinha numa janela de horário. Nunca paga: só ataca com tentativa
+grátis sobrando, manda sempre `max_diamonds: 0` e `max_tickets: 0`, e não atualiza a lista de
+rivais. O jogo novo exige defesa montada com 6 Pokémon e equipe de ataque de 6, sem espécie
+repetida; sem isso a ferramenta diz o que falta e não tenta.
+
+### Senha
+
+Na tela de login aparecem dois botões: **definir** guarda o e-mail e a senha (no armazenamento da
+extensão, não no da página; a senha não volta para a tela depois de guardada) e **Colar login**
+preenche os dois. O jogo novo tem outros formulários com senha — trocar a senha, a verificação em
+duas etapas e **excluir a conta** —, e a caixa não aparece em nenhum deles: só num formulário com
+exatamente dois campos, e-mail e senha, sem senha nova nem código.
+
+### Sem gráfico
+
+**Alt+Shift+G** desliga o desenho do mapa e **Alt+Shift+H** liga de novo (na 1.41 era Alt+G/Alt+H,
+que também são do Ginásio). O jogo novo desenha mapa, treinador e caçadas num canvas WebGL redesenhado
+a cada quadro — medido, ~2.100 chamadas de desenho por segundo. Desligado, o canvas some e o jogo passa
+a desenhar uma vez por segundo (~70 chamadas); caçadas, lutas e experiência continuam, porque são do
+servidor. O HUD e as janelas ficam; só as animações delas andam aos saltos.
+
+### Layout padrão
+
+**Guardar o layout atual** fotografa onde estão as janelas do jogo (o jogo novo guarda posição e
+tamanho de cada uma em `pokepixel.win.pos/size.<janela>`) e os painéis do pacote. **Arrumar tudo**
+(Alt+L) põe de volta: os painéis na hora, e as janelas do jogo quando forem reabertas. Exportar e
+Importar levam o layout para outra janela do LionMultInstance. Só são escritas chaves de posição com
+a forma que o jogo grava; nada mais do armazenamento do jogo é lido ou levado.
+
+### Ocultar popups
+
+Alt+B esconde os cartões que aparecem ao passar o mouse; Alt+N mostra de novo.
+
+### Caçadas
+
+Atalhos para lugares de caçada. Procure pela espécie, pelo nível ou pelo nome do mapa, escolha um
+time (opcional) e guarde; **Ir** monta o time e viaja. A viagem passa pelo próprio jogo, por isso o
+treinador anda na tela e o topo mostra a caçada ativa, como pelo botão do jogo.
+
+### Escada de caçadas
+
+Escolha o aluno (ou deixe o de menor nível) e ligue. De tempos em tempos a Escada lê o nível dele e,
+se houver uma caçada mais alta que ele aguenta, troca para ela; ao chegar ao nível final, desliga-se.
+Por enquanto escolhe só por nível. A escolha por tipo da 1.41 dependia de dados do jogo antigo e
+volta quando os do jogo novo forem medidos.
+
+### O que o jogo novo exige, e como a extensão lida com isso
+
+Medido na conta do dono em 14/12/2026:
+
+- **Um mapa tem várias espécies**, de níveis e regiões diferentes — a Pedra II tem Omanyte 35,
+  Kabuto 35, Lileep 36, Onix 37, Anorith 37 e Nosepass 38 —, e o alvo dentro do mapa muda sozinho.
+  A caçada atual é lida pelo mapa; a Escada nunca troca de espécie dentro do mesmo mapa.
+- **A região que vale é a da espécie.** Com só Kanto aberta, o jogo aceitou Omanyte e recusou Lileep
+  no mesmo mapa: "Vença a Elite 4 da região anterior para caçar nesta região.". As caçadas de
+  regiões fechadas aparecem marcadas "região fechada", e a Escada não as escolhe.
+- **Há um tempo mínimo entre trocas de caçada** ("Aguarde 11 s para trocar de caçada."). A extensão
+  lê quantos segundos faltam, espera e tenta de novo. E não sai da caçada antes de entrar noutra: o
+  jogo troca direto, e a saída também contaria para esse tempo.
+- **O servidor limita cada tipo de pedido**: umas quatro ou cinco de rajada e depois ~1 por segundo,
+  num limite que é partilhado com o próprio jogo. A extensão espaça os seus pedidos do mesmo tipo
+  em pelo menos 1,1 s, junta leituras iguais que estão a caminho e, se ouvir "muitos pedidos",
+  espera e repete.
+
+### O que o pacote fala com o jogo
+
+A extensão usa o cliente do próprio jogo, já ligado ao servidor, e só repassa uma lista fechada de
+pedidos (`jogo-main.js`, `PERMITIDOS`). Conta, senha, e-mail, mercado entre jogadores, compras com
+dinheiro de verdade, troca, correio e chat ficam de fora.
+
+---
+
+*Daqui para baixo, a documentação da 1.41, do jogo antigo. O código correspondente está em
+`legado/`, e as bancas citadas estão em `legado/testes/`.*
+
+
 Na 1.28.1, as Ilhas Lendárias respeitam a Expedição: enquanto você estiver nela, não voltam à cidade, não trocam o time e não tentam entrar nem sair de ilha; apenas esperam e verificam novamente depois. Todos os painéis que escolhem times têm um botão para reler imediatamente a lista da ferramenta Times: Ginásio, Escada, Caçadas, Rampage, Eventos/World Boss e Ilhas Lendárias.
 
 ## Ilhas Lendárias

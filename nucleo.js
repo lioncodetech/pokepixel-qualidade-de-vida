@@ -262,7 +262,7 @@
     {
       id: 'sem-grafico',
       nome: 'Sem gráfico',
-      atalhos: 'Alt+G desliga · Alt+H liga',
+      atalhos: 'Alt+Shift+G desliga · Alt+Shift+H liga',
       efeito: true,
       externo: true,
       proprio: true,
@@ -292,7 +292,23 @@
     { id: 'awakening', nome: 'Awakening', atalhos: 'configuração pelo menu (Alt+Q)' },
     { id: 'cassino', nome: 'Cassino', atalhos: 'configuração pelo menu (Alt+Q)' },
   ];
-  const modulos = CATALOGO.map((f) => ({ ...f, iniciar: null, vivo: false, erro: '' }));
+  /**
+   * As ferramentas já refeitas para o jogo novo (14/12/2026).
+   *
+   * O jogo trocou de motor e nenhuma das ferramentas antigas acha mais o que procurava: nem a
+   * `PokeIdle.Api`, nem as janelas do jogo antigo. Uma ferramenta que procura uma janela que não
+   * existe fica a esperar calada; uma que acha uma parecida pode clicar no sítio errado. Por isso
+   * as que ainda não foram refeitas **não arrancam**, e o menu diz porquê em vez de as esconder.
+   * Cada uma entra nesta lista no dia em que for refeita e medida no jogo novo.
+   */
+  const NO_JOGO_NOVO = new Set(['times', 'cacadas', 'escada', 'loja-rapida', 'venda-rapida', 'gym', 'rampage', 'eventos', 'cassino', 'ocultar-popups', 'raridades', 'sem-grafico', 'layout-padrao', 'arena', 'senha']);
+  const modulos = CATALOGO.map((f) => ({
+    ...f,
+    legado: !NO_JOGO_NOVO.has(f.id),
+    iniciar: null,
+    vivo: false,
+    erro: '',
+  }));
   let montado = false;
   let relogio = 0;
 
@@ -380,9 +396,89 @@
     },
   };
 
+  // ------------------------------------------------------------ o jogo novo
+
+  /**
+   * Falar com o jogo, a partir do mundo isolado.
+   *
+   * Desde 14/12/2026 o PokePixel é outro por baixo (ver `jogo-main.js`): não há mais
+   * `PokeIdle.Api`, há o cliente do jogo, com chamadas por nome. A ponte mora no mundo da página;
+   * daqui fala-se com ela por eventos, que é a única coisa que os dois mundos partilham além do DOM.
+   *
+   * `chamar` devolve os dados ou LANÇA. Uma ferramenta que recebesse `null` calado acharia que o
+   * jogo disse "nada", e "nada" é uma resposta que leva a decisões erradas.
+   */
+  const JOGO_PEDIDO = 'lioncode:jogo:pedido';
+  const JOGO_RESPOSTA = 'lioncode:jogo:resposta';
+  const JOGO_ASSINAR = 'lioncode:jogo:assinar';
+  const JOGO_EVENTO = 'lioncode:jogo:evento';
+  let ecoDoJogo = 0;
+
+  const pontePronta = async (paciencia = 15000) => {
+    const fim = Date.now() + paciencia;
+    while (document.documentElement.dataset.lioncodeJogo !== 'pronto') {
+      if (Date.now() >= fim) return false;
+      await new Promise((ok) => setTimeout(ok, 200));
+    }
+    return true;
+  };
+
+  const JOGO = {
+    pronto: pontePronta,
+
+    async chamar(metodo, params = {}, { paciencia = 25000 } = {}) {
+      if (!(await pontePronta())) throw new Error('a ponte com o jogo não carregou — recarregue a página (F5)');
+      const eco = `j${Date.now()}-${(ecoDoJogo += 1)}`;
+      const r = await new Promise((resolver) => {
+        let prazo = 0;
+        const ouvir = (evento) => {
+          if (evento?.detail?.eco !== eco) return;
+          clearTimeout(prazo);
+          removeEventListener(JOGO_RESPOSTA, ouvir);
+          resolver(evento.detail);
+        };
+        addEventListener(JOGO_RESPOSTA, ouvir);
+        prazo = setTimeout(() => {
+          removeEventListener(JOGO_RESPOSTA, ouvir);
+          resolver({ erro: `o jogo não respondeu a ${metodo}` });
+        }, paciencia);
+        dispatchEvent(new CustomEvent(JOGO_PEDIDO, { detail: { eco, metodo, params } }));
+      });
+      if (r?.erro) {
+        const e = new Error(r.erro);
+        e.semCliente = r.semCliente === true;
+        // Segundos que o jogo mandou esperar ("Aguarde 11 s para trocar de caçada"), quando disse.
+        e.espera = Number(r.espera) || 0;
+        throw e;
+      }
+      return r.dados;
+    },
+
+    /** Escuta um evento que o servidor empurra. Devolve a função que para de escutar. */
+    ouvir(evento, fn) {
+      const nome = String(evento);
+      const ouvinte = (e) => {
+        if (e?.detail?.evento !== nome) return;
+        try {
+          fn(e.detail.dados);
+        } catch (erro) {
+          console.error(`[PokePixel] ouvinte de ${nome}:`, erro);
+        }
+      };
+      addEventListener(JOGO_EVENTO, ouvinte);
+      pontePronta().then((ok) => {
+        if (ok) dispatchEvent(new CustomEvent(JOGO_ASSINAR, { detail: { evento: nome } }));
+      });
+      return () => removeEventListener(JOGO_EVENTO, ouvinte);
+    },
+  };
+
   globalThis.PPX = {
     /** O canto guardado, partilhado por todas as janelinhas do pacote. */
     canto,
+
+    /** O jogo novo: `PPX.jogo.chamar('team.presets')`, `PPX.jogo.ouvir('team.updated', fn)`. */
+    jogo: JOGO,
 
     /** A fila: quem quer agir no jogo pede a vez aqui. Ver o bloco "a vez", acima. */
     vez: VEZ,
@@ -431,7 +527,7 @@
   };
 
   const iniciarModulo = (m) => {
-    if (m.vivo || m.erro || !m.iniciar) return;
+    if (m.vivo || m.erro || m.legado || !m.iniciar) return;
     try {
       m.iniciar();
       m.vivo = true;
@@ -628,15 +724,12 @@
    * instante e' o mesmo para os dois. E' por isso que ela se calcula formatando o mesmo momento
    * nos dois fusos, em vez de somar horas a' mao.
    */
-  const PEDIDO_HORA = 'lioncode:nucleo:pedido';
-  const RESPOSTA_HORA = 'lioncode:nucleo:resposta';
   const PACIENCIA_HORA = 15000;
   const RESSINCRONIZAR = 5 * 60000;
   /** Quanto o relogio desta maquina esta' atrasado em relacao ao do servidor, em ms. */
   let desvioDaMaquina = null;
   let fusoDoServidor = '';
   let erroDaHora = '';
-  let proximoEcoDaHora = 0;
   let tiqueDaHora = 0;
   let ultimaSincronia = 0;
   /**
@@ -655,32 +748,31 @@
   let ultimoCarimbo = null;
   const VIAGEM_MINIMA = 20;
 
-  const ponteDoNucleo = async () => {
-    const fim = Date.now() + PACIENCIA_HORA;
-    while (Date.now() < fim) {
-      if (document.documentElement.dataset.lioncodeNucleo === 'pronto') return true;
-      await new Promise((ok) => setTimeout(ok, 200));
-    }
-    return document.documentElement.dataset.lioncodeNucleo === 'pronto';
-  };
+  const ponteDoNucleo = () => JOGO.pronto(PACIENCIA_HORA);
 
-  const perguntarAHora = () =>
-    new Promise((resolver) => {
-      const eco = `h${Date.now()}-${(proximoEcoDaHora += 1)}`;
-      let prazo = 0;
-      const ouvir = (evento) => {
-        if (evento?.detail?.eco !== eco) return;
-        clearTimeout(prazo);
-        removeEventListener(RESPOSTA_HORA, ouvir);
-        resolver(evento.detail);
-      };
-      addEventListener(RESPOSTA_HORA, ouvir);
-      prazo = setTimeout(() => {
-        removeEventListener(RESPOSTA_HORA, ouvir);
-        resolver({ erro: 'o jogo não respondeu' });
-      }, PACIENCIA_HORA);
-      dispatchEvent(new CustomEvent(PEDIDO_HORA, { detail: { eco, acao: 'hora' } }));
-    });
+  /**
+   * A hora, no jogo novo (14/12/2026): `server.status` devolve `now`, o instante do servidor, e
+   * `daily.status` devolve `timezone`, o fuso civil dele. A regra da viagem não mudou: o carimbo
+   * vale para o MEIO do pedido, não para a chegada.
+   */
+  const perguntarAHora = async () => {
+    try {
+      const antes = Date.now();
+      const st = await JOGO.chamar('server.status', {}, { paciencia: PACIENCIA_HORA });
+      const depois = Date.now();
+      const servidor = Date.parse(String(st?.now || ''));
+      if (!Number.isFinite(servidor)) return { erro: 'o jogo não disse que horas são' };
+      let fuso = '';
+      try {
+        fuso = String((await JOGO.chamar('daily.status', {}, { paciencia: PACIENCIA_HORA }))?.timezone || '');
+      } catch {
+        // Sem o fuso ainda há hora; sem a hora não há relógio.
+      }
+      return { ok: true, servidor, medidoEm: Math.round((antes + depois) / 2), viagem: depois - antes, fuso };
+    } catch (e) {
+      return { erro: String(e?.message || e), semApi: e?.semCliente === true };
+    }
+  };
 
   const sincronizarHora = async () => {
     ultimaSincronia = Date.now();
@@ -843,8 +935,12 @@
       nome.className = 'nome';
       nome.textContent = m.nome;
       const sub = document.createElement('small');
-      sub.textContent = m.erro ? `erro: ${m.erro}` : m.atalhos || '';
-      if (m.erro) sub.className = 'erro';
+      sub.textContent = m.legado
+        ? 'sendo refeita para o jogo novo'
+        : m.erro
+          ? `erro: ${m.erro}`
+          : m.atalhos || '';
+      if (m.erro && !m.legado) sub.className = 'erro';
       nome.appendChild(sub);
 
       // Dois comandos por ferramenta, e eles nao sao a mesma coisa: o do meio mostra e esconde
@@ -865,7 +961,7 @@
       olho.classList.toggle('apagado', !vendo);
       // Sem a ferramenta no ar nao ha' o que mostrar nem o que esconder: o botao fica apagado em
       // vez de prometer uma acao que nao aconteceria.
-      olho.disabled = !ligado(m.id) || !!m.erro || !conhecido || (!m.aplicar && !m.externo);
+      olho.disabled = m.legado || !ligado(m.id) || !!m.erro || !conhecido || (!m.aplicar && !m.externo);
       olho.title = m.efeito
         ? 'Liga e desliga o efeito nesta janela'
         : 'Mostra e esconde a janela desta ferramenta';

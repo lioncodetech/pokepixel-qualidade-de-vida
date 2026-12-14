@@ -1,46 +1,69 @@
-PPX.modulo({ id: 'sem-grafico', nome: 'Sem gráfico', atalhos: 'Alt+G desliga · Alt+H liga' }, () => {
+// Sem gráfico: Alt+Shift+G desliga o desenho do mapa, Alt+Shift+H liga de novo — refeito para o jogo novo
+// (14/12/2026). Roda no mundo da página (`world: "MAIN"`), porque precisa de alcançar o ritmo de
+// quadros do próprio jogo.
+//
+// O QUE O JOGO NOVO DESENHA, medido na conta do dono: o mapa, o treinador e as caçadas são um
+// único `<canvas>` WebGL2 dentro de `div.canvas`, redesenhado a cada quadro pelo
+// `requestAnimationFrame` — umas **2.100 chamadas de desenho por segundo** parado na cidade. O
+// resto (HUD, janelas, chat) é página comum, fora desse canvas.
+//
+// O CORTE. Com a ferramenta ligada:
+//   1. o canvas do mapa fica escondido (o fundo fica escuro);
+//   2. o `requestAnimationFrame` passa a correr **uma vez por segundo**. Medido: de ~2.100 para
+//      ~70 chamadas de desenho por segundo, e o jogo continuou a funcionar — as caçadas, a luta e
+//      a experiência são do servidor, não do desenho.
+// As janelas e o HUD continuam iguais; só as animações delas ficam aos saltos.
+//
+// Desligar devolve o `requestAnimationFrame` original na hora.
+(() => {
+  'use strict';
+
   const CHAVE = 'pp-sem-grafico';
+  const CHAVE_LIGADOS = 'lioncode:pokepixel:modulos';
+  const RITMO = 1000;
+  const ID_ESTILO = 'ppx-sem-grafico';
+  const CSS = 'div.canvas > canvas{visibility:hidden!important}div.canvas{background:#10141c!important}';
+
+  const ferramentaLigada = () => {
+    try {
+      return (JSON.parse(localStorage.getItem(CHAVE_LIGADOS)) ?? {})['sem-grafico'] !== false;
+    } catch {
+      return true;
+    }
+  };
+  if (!ferramentaLigada()) return;
+
+  const rafOriginal = window.requestAnimationFrame.bind(window);
+  const cancelOriginal = window.cancelAnimationFrame.bind(window);
+  const lentos = new Map();
+  let proximo = 1;
+  const rafLento = (cb) => {
+    const id = -proximo++;
+    lentos.set(id, setTimeout(() => {
+      lentos.delete(id);
+      cb(performance.now());
+    }, RITMO));
+    return id;
+  };
+  const cancelLento = (id) => {
+    if (id < 0) {
+      clearTimeout(lentos.get(id));
+      lentos.delete(id);
+    } else cancelOriginal(id);
+  };
+
   let ativo = false;
   try {
     ativo = localStorage.getItem(CHAVE) === '1';
-  } catch (e) {
+  } catch {
     ativo = false;
   }
 
-  const mapa = () =>
-    window.SceneManager && window.SceneManager._scene
-      ? window.SceneManager._scene._spriteset
-      : null;
-
-  /**
-   * A cacada nao e' uma cena do motor: e' DOM. Os lutadores sao `span.platform-hunt__sprite`
-   * com spritesheet em `background-position` e `animation: platform-hunt-walk .82s steps(2)
-   * infinite`, e o fundo e' um `div.platform-hunt__backdrop` com um parallax que nunca para.
-   * Esconder o `_spriteset` nao os alcanca — foi por isso que o Alt+G parecia nao funcionar
-   * dentro de uma cacada.
-   *
-   * O corte foi medido numa maquina pequena em 08/10/2026: com tudo animado a CPU ociosa ficava
-   * entre 9% e 18%; com este estilo, entre 28% e 71%.
-   *
-   * Tirar a animacao em vez de esconder o sprite e' deliberado: o `steps(2)` congela no quadro
-   * em que esta', entao o pokemon continua na tela como imagem parada. Quem joga precisa ver se
-   * morreu, o HP e a pokebola — e isso fica. O que sai e' o fundo, que e' a maior area de pixels
-   * da tela e a unica coisa que se mexia sozinha o tempo todo.
-   */
-  const ID_ESTILO = 'ppx-sem-grafico';
-  const CSS = [
-    '.platform-hunt__backdrop{display:none!important}',
-    '.platform-hunt__arena{background:#10141c!important}',
-    '.platform-hunt__sprite,.platform-hunt__move,.platform-hunt__arena *',
-    '{animation:none!important;animation-play-state:paused!important;transition:none!important}',
-  ].join('');
-
-  const corteDaCacada = (sim) => {
+  const aplicar = () => {
+    window.requestAnimationFrame = ativo ? rafLento : rafOriginal;
+    window.cancelAnimationFrame = ativo ? cancelLento : cancelOriginal;
     const posto = document.getElementById(ID_ESTILO);
-    if (!sim) {
-      if (posto) posto.remove();
-      return;
-    }
+    if (!ativo) return posto?.remove();
     if (posto) return;
     const estilo = document.createElement('style');
     estilo.id = ID_ESTILO;
@@ -48,79 +71,56 @@ PPX.modulo({ id: 'sem-grafico', nome: 'Sem gráfico', atalhos: 'Alt+G desliga ·
     (document.head || document.documentElement).appendChild(estilo);
   };
 
-  // Cada cena nova (cidade, cacada) cria o seu proprio spriteset, entao a escolha
-  // e reaplicada de tempos em tempos em vez de uma vez so. O estilo da cacada entra na mesma
-  // ronda: o jogo troca de tela sem recarregar, e o `head` nem sempre e' o mesmo do arranque.
-  const aplicar = () => {
-    const sp = mapa();
-    if (sp && ativo && sp.visible) sp.visible = false;
-    corteDaCacada(ativo);
+  const contar = () =>
+    document.dispatchEvent(new CustomEvent('ppx-estado', { detail: JSON.stringify({ id: 'sem-grafico', visivel: ativo }) }));
+
+  const ligar = (sim) => {
+    ativo = sim;
+    try {
+      localStorage.setItem(CHAVE, ativo ? '1' : '0');
+    } catch {
+      /* sem armazenamento: vale até recarregar */
+    }
+    aplicar();
+    contar();
   };
-  setInterval(aplicar, 500);
 
   const aviso = (texto) => {
     const caixa = document.createElement('div');
     caixa.textContent = texto;
     caixa.style.cssText =
-      'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483647;' +
-      'background:#11151dE0;color:#e6e9ef;font:13px system-ui,sans-serif;padding:8px 14px;' +
-      // Um aviso que some em 1,4 s nao da' para apontar o mouse: a transparencia e' fixa.
-      'opacity:.88;' +
-      'border:1px solid #3a4152;border-radius:8px;pointer-events:none';
+      'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483647;background:#11151dE0;color:#e6e9ef;' +
+      'font:13px system-ui,sans-serif;padding:8px 14px;opacity:.88;border:1px solid #3a4152;border-radius:8px;pointer-events:none';
     document.body.appendChild(caixa);
     setTimeout(() => caixa.remove(), 1400);
   };
 
-  // Dois atalhos vizinhos em vez de um que alterna: Alt+G desliga o grafico, Alt+H liga. Com um
-  // atalho so' nao da' para saber em que estado se esta' sem apertar e ver, e apertar de novo
-  // desfazia o que a pessoa acabou de pedir.
   addEventListener(
     'keydown',
     (e) => {
-      if (!e.altKey || e.ctrlKey || e.shiftKey) return;
-      const tecla = e.key.toLowerCase();
-      if (tecla !== 'g' && tecla !== 'h') return;
+      // Com Shift: o Alt+G/Alt+H sem Shift é do Ginásio. Na 1.41 os dois usavam a mesma tecla, e o
+      // Sem gráfico engolia o atalho do Ginásio.
+      if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'g' && k !== 'h') return;
       e.preventDefault();
       e.stopPropagation();
-      ligar(tecla === 'g');
-      aviso(ativo ? 'Grafico desligado (Alt+G)' : 'Grafico ligado (Alt+H)');
+      ligar(k === 'g');
+      aviso(ativo ? 'Gráfico desligado (Alt+Shift+H liga)' : 'Gráfico ligado (Alt+Shift+G desliga)');
     },
     true,
   );
 
-  /**
-   * O menu do pacote mora no mundo isolado da extensao e nao alcanca este codigo por chamada de
-   * funcao. O que os dois lados partilham e' o DOM: o menu manda um evento, e este responde com
-   * outro, dizendo em que estado ficou.
-   */
-  function ligar(sim) {
-    ativo = sim;
-    try {
-      localStorage.setItem(CHAVE, ativo ? '1' : '0');
-    } catch (err) {
-      /* janela sem armazenamento: vale so para esta sessao */
-    }
-    const sp = mapa();
-    if (sp) sp.visible = !ativo;
-    corteDaCacada(ativo);
-    document.dispatchEvent(
-      new CustomEvent('ppx-estado', {
-        detail: JSON.stringify({ id: 'sem-grafico', visivel: ativo }),
-      }),
-    );
-  }
-
+  // O menu do pacote mora no mundo isolado e fala com esta ferramenta pelo DOM.
   document.addEventListener('ppx-visivel', (e) => {
     try {
       const pedido = JSON.parse(e.detail);
-      if (pedido.id === 'sem-grafico') ligar(pedido.mostrar);
-    } catch (err) {
-      /* recado malformado: nao e' motivo para derrubar a ferramenta */
+      if (pedido.id === 'sem-grafico') ligar(pedido.mostrar === true);
+    } catch {
+      /* recado malformado */
     }
   });
 
-  // Conta ao menu, na carga, em que estado a chave desta ferramenta ja' estava.
-  document.dispatchEvent(
-    new CustomEvent('ppx-estado', { detail: JSON.stringify({ id: 'sem-grafico', visivel: ativo }) }),
-  );
-});
+  aplicar();
+  contar();
+})();

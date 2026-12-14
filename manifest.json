@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PokePixel - qualidade de vida",
-  "version": "1.41.0",
+  "version": "2.0.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArUZlNxPbcGOWQzDMFtnM3xiK7cZJgA0YTK8pFX/XH7mPHpPj7NCAnHu+jCEPLiaTlvDwYvF5MxhIdMqBHTflSjYRpe3tIrvsUQ4Z3D5aNGPKK/iPxEbyVK5NQRAYX5KFZIwQmiL0i4sVRO6Jm8JTC5sFTXHDZdwBadov/Ytfz9wcYIqZJUi0FthSgF+9oAbMgiYHaRdmBF71dv/rgfygI2KXGtB508DbCa/AagG7lufK0mrSaQzm7aQzLyswe0jckopNR/uX6QcGjExHM+XoWJI1Y4PfXMvdnx3qyqtJFQ2goZGfHjDyLEUuC6c7QGuCsmpabnXWVslIO/Cunyfb+QIDAQAB",
   "description": "As dezenove ferramentas de qualidade de vida do PokePixel num pacote so, com um menu para ligar e desligar cada uma. Alt+Q abre o menu.",
   "permissions": [
@@ -13,8 +13,7 @@
         "https://pokepixel.nietore.com/*"
       ],
       "js": [
-        "nucleo.js",
-        "ocultar-popups.js"
+        "nucleo.js"
       ],
       "run_at": "document_start"
     },
@@ -25,25 +24,23 @@
       "js": [
         "agenda.js",
         "config.js",
-        "telegram.js",
-        "senha.js",
+        "tipos.js",
+        "painel.js",
+        "lugares.js",
+        "times.js",
+        "cacadas.js",
+        "escada.js",
         "loja-rapida.js",
         "venda-rapida.js",
-        "layout-padrao.js",
-        "times.js",
         "gym.js",
-        "cacadas.js",
-        "tipos.js",
-        "escada.js",
-        "arena.js",
         "rampage.js",
         "eventos.js",
-        "ilhas.js",
+        "cassino.js",
+        "ocultar-popups.js",
         "raridades.js",
-        "genetica.js",
-        "expedicao.js",
-        "awakening.js",
-        "cassino.js"
+        "layout-padrao.js",
+        "arena.js",
+        "senha.js"
       ],
       "run_at": "document_idle"
     },
@@ -52,19 +49,8 @@
         "https://pokepixel.nietore.com/*"
       ],
       "js": [
-        "nucleo-main.js",
-        "sem-grafico.js",
-        "raridades-main.js",
-        "cacadas-main.js",
-        "escada-main.js",
-        "arena-main.js",
-        "rampage-main.js",
-        "eventos-main.js",
-        "times-main.js",
-        "genetica-main.js",
-        "expedicao-main.js",
-        "awakening-main.js",
-        "cassino-main.js"
+        "jogo-main.js",
+        "sem-grafico.js"
       ],
       "run_at": "document_idle",
       "world": "MAIN"

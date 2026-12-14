@@ -1,0 +1,361 @@
+// Testes de mesa das ferramentas refeitas para o jogo novo (14/12/2026).
+//
+// A ponte (`jogo-main.js`) só existe dentro da página do jogo e não se exercita aqui. A parte que
+// DECIDE, sim: o plano de troca dos Times e a escolha de caçada da Escada são puras de propósito.
+// Rode com:  node --test testes/*.test.mjs
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const ler = (nome) => readFileSync(new URL(`../${nome}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const carregar = (nome) => {
+  const caixa = { exports: {} };
+  // Sem `PPX`: o arquivo exporta a conta e sai antes de montar painel.
+  new Function('PPX', 'module', ler(nome))(undefined, caixa);
+  return caixa.exports;
+};
+
+const { plano } = carregar('times.js');
+const { escolher, deveTrocar } = carregar('escada.js');
+const { quantoComprar, grupoDe, TETO } = carregar('loja-rapida.js');
+const venda = carregar('venda-rapida.js');
+const gym = carregar('gym.js');
+const rampage = carregar('rampage.js');
+const eventos = carregar('eventos.js');
+const cassino = carregar('cassino.js');
+const raridades = carregar('raridades.js');
+const layout = carregar('layout-padrao.js');
+const arena = carregar('arena.js');
+const senha = carregar('senha.js');
+const semGrafico = ler('sem-grafico.js');
+const carregarTipos = () => {
+  const caixa = { exports: {} };
+  new Function('module', ler('tipos.js'))(caixa);
+  return caixa.exports;
+};
+
+/** Aplica um plano com as regras do jogo novo, medidas em 14/12/2026. */
+function aplicar(inicial, passos) {
+  let equipe = [...inicial];
+  for (const p of passos) {
+    if (p.tipo === 'trocar') {
+      assert.ok(equipe.includes(p.de), `trocar ${p.de}, que não está na equipe`);
+      assert.ok(!equipe.includes(p.para), `trocar por ${p.para}, que já está na equipe`);
+      equipe = equipe.map((x) => (x === p.de ? p.para : x));
+    } else if (p.tipo === 'por') {
+      assert.ok(equipe.length < 6, 'a equipe trava em 6');
+      assert.ok(!equipe.includes(p.id));
+      equipe.push(p.id);
+    } else if (p.tipo === 'tirar') {
+      assert.ok(equipe.length > 1, 'nunca se tira o último');
+      equipe = equipe.filter((x) => x !== p.id);
+    } else if (p.tipo === 'ordenar') {
+      assert.deepEqual([...p.ordem].sort(), [...equipe].sort(), 'ordenar só reordena, não troca ninguém');
+      equipe = [...p.ordem];
+    }
+  }
+  return equipe;
+}
+
+test('Times: a equipe que já é a guardada não gera passo nenhum', () => {
+  assert.deepEqual(plano(['a', 'b'], ['a', 'b']), []);
+});
+
+test('Times: troca completa de seis por seis só usa trocas no lugar', () => {
+  const de = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const para = ['u', 'v', 'w', 'x', 'y', 'z'];
+  const passos = plano(de, para);
+  assert.ok(passos.every((p) => p.tipo === 'trocar'), 'seis por seis nunca passa por equipe de 7 nem de 0');
+  assert.deepEqual(aplicar(de, passos), para);
+});
+
+test('Times: crescer, encolher e reordenar chegam exatamente ao pedido', () => {
+  for (const [de, para] of [
+    [['a'], ['b', 'a', 'c']],
+    [['a', 'b', 'c', 'd'], ['d', 'a']],
+    [['a', 'b', 'c'], ['c', 'b', 'a']],
+    [['a', 'b'], ['x', 'y', 'z', 'w', 'v', 'u']],
+  ])
+    assert.deepEqual(aplicar(de, plano(de, para)), para, `${de} -> ${para}`);
+});
+
+test('Times: quem sai deixa como sucessor o primeiro do time pedido', () => {
+  const passos = plano(['a', 'b', 'c'], ['b']);
+  for (const p of passos.filter((x) => x.tipo === 'tirar')) assert.equal(p.sucessor, 'b');
+});
+
+test('Times: repetidos e mais de seis não passam', () => {
+  const para = ['a', 'a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  assert.deepEqual(aplicar([], plano([], para)), ['a', 'b', 'c', 'd', 'e', 'f']);
+});
+
+const L = (speciesId, nivel, mapa = `Mapa de ${speciesId}`) => ({ speciesId, nivel, mapa, mapId: `M-${mapa}` });
+const lugares = [L('caterpie', 1), L('pidgey', 5), L('farfetchd', 36), L('doduo', 36), L('onix', 40)];
+
+test('Escada: escolhe a caçada mais alta que não passa do nível', () => {
+  assert.equal(escolher(lugares, 38)?.speciesId, 'doduo');
+  assert.equal(escolher(lugares, 4)?.speciesId, 'caterpie');
+  assert.equal(escolher(lugares, 0), null);
+});
+
+test('Escada: empate de nível dá sempre a mesma escolha', () => {
+  // Uma escolha que oscila faria a escada viajar sem ninguém ter subido de nível.
+  assert.equal(escolher(lugares, 36)?.speciesId, 'doduo');
+  assert.equal(escolher([...lugares].reverse(), 36)?.speciesId, 'doduo');
+});
+
+test('Escada: a margem deixa ir acima do nível, e a recusada fica de fora', () => {
+  assert.equal(escolher(lugares, 36, 4)?.speciesId, 'onix');
+  assert.equal(escolher(lugares, 36, 0, new Set(['doduo']))?.speciesId, 'farfetchd');
+});
+
+test('Escada: no mesmo mapa não troca — o alvo dentro dele muda sozinho', () => {
+  // Medido em 14/12/2026: entrou-se pela Lileep (Pedra II) e o alvo era Omanyte.
+  assert.equal(deveTrocar(L('omanyte', 35, 'Pedra II'), L('lileep', 36, 'Pedra II')), false);
+  assert.equal(deveTrocar(L('omanyte', 35, 'Pedra II'), L('farfetchd', 36, 'Voador II')), true);
+});
+
+test('a região sai do número da Pokédex', () => {
+  const { regiaoDoDex } = carregarTipos();
+  for (const [dex, regiao] of [[1, 'kanto'], [138, 'kanto'], [151, 'kanto'], [152, 'johto'], [200, 'johto'], [345, 'hoenn'], [387, 'sinnoh'], [1025, 'paldea']])
+    assert.equal(regiaoDoDex(dex), regiao, `dex ${dex}`);
+  assert.equal(regiaoDoDex(0), '');
+  assert.equal(regiaoDoDex(9999), '', 'fora das faixas não inventa região');
+});
+
+test('Escada: só sobe — igual ou mais baixa, fica onde está', () => {
+  assert.equal(deveTrocar(L('a', 36), L('b', 36)), false);
+  assert.equal(deveTrocar(L('a', 36), L('b', 30)), false);
+  assert.equal(deveTrocar(L('a', 30), L('b', 36)), true);
+  assert.equal(deveTrocar(null, L('b', 1)), true, 'fora de caçada, entra');
+  assert.equal(deveTrocar(L('a', 30), null), false);
+});
+
+test('a ponte só repassa a lista permitida, e conta e dinheiro de verdade ficam de fora', () => {
+  const ponte = ler('jogo-main.js');
+  const lista = ponte.slice(ponte.indexOf('const PERMITIDOS'), ponte.indexOf(']);', ponte.indexOf('const PERMITIDOS')));
+  for (const proibido of ['account.', 'auth.', 'market.', 'marketPix.', 'premium.', 'vip.', 'wallet.', 'trade.', 'mail.', 'chat.'])
+    assert.ok(!lista.includes(`'${proibido}`), `${proibido} não pode passar pela ponte`);
+  assert.match(ponte, /if \(!PERMITIDOS\.has\(nome\)\) return responder\(\{ erro:/);
+});
+
+test('as refeitas estão no manifest, no menu e fora da lista de espera', () => {
+  const manifest = JSON.parse(ler('manifest.json'));
+  const todos = manifest.content_scripts.flatMap((b) => b.js);
+  const nucleo = ler('nucleo.js');
+  for (const [id, arquivo] of [['times', 'times.js'], ['cacadas', 'cacadas.js'], ['escada', 'escada.js'], ['loja-rapida', 'loja-rapida.js'], ['venda-rapida', 'venda-rapida.js'], ['gym', 'gym.js'], ['rampage', 'rampage.js'], ['eventos', 'eventos.js'], ['cassino', 'cassino.js'], ['ocultar-popups', 'ocultar-popups.js'], ['raridades', 'raridades.js'], ['layout-padrao', 'layout-padrao.js'], ['arena', 'arena.js'], ['senha', 'senha.js']]) {
+    assert.ok(todos.includes(arquivo), `${arquivo} no manifest`);
+    assert.ok(todos.indexOf('painel.js') < todos.indexOf(arquivo), 'o painel carrega antes');
+    assert.ok(todos.indexOf('lugares.js') < todos.indexOf(arquivo), 'os lugares carregam antes');
+    assert.ok(todos.indexOf('tipos.js') < todos.indexOf('lugares.js'), 'a região (tipos.js) carrega antes dos lugares');
+    assert.match(nucleo, new RegExp(`const NO_JOGO_NOVO = new Set\\([^)]*'${id}'`));
+  }
+  const ponte = manifest.content_scripts.find((b) => b.js.includes('jogo-main.js'));
+  assert.equal(ponte.world, 'MAIN', 'a ponte só alcança o cliente do jogo no mundo da página');
+});
+
+test('o relógio do menu mede pela ponte nova, e o carimbo vale para o meio da viagem', () => {
+  const nucleo = ler('nucleo.js');
+  const bloco = nucleo.slice(nucleo.indexOf('const perguntarAHora'), nucleo.indexOf('const sincronizarHora'));
+  assert.match(bloco, /JOGO\.chamar\('server\.status'/, 'a hora vem de server.status');
+  assert.match(bloco, /JOGO\.chamar\('daily\.status'/, 'o fuso vem de daily.status');
+  assert.match(bloco, /medidoEm: Math\.round\(\(antes \+ depois\) \/ 2\)/);
+  assert.ok(!/PokeIdle/.test(bloco), 'nada do jogo antigo');
+});
+
+test('a ponte respeita o limite por método do servidor', () => {
+  // Medido em 14/12/2026: ~4 a 5 de rajada por método, depois ~1 por segundo — e o balde é
+  // partilhado com o próprio jogo. A ponte não gasta a rajada dele.
+  const ponte = ler('jogo-main.js');
+  const espaco = Number(ponte.match(/const ESPACO = (\d+);/)?.[1]);
+  assert.ok(espaco >= 1000, `ESPACO ${espaco} ms gastaria o balde do jogo`);
+  assert.match(ponte, /muitos pedidos/, 'reconhece a recusa do servidor e tenta de novo');
+  assert.match(ponte, /chamarComRitmo\(c, nome,/, 'toda chamada repassada passa pelo ritmo');
+});
+
+test('entrar numa caçada não sai antes, e a espera do jogo não vira recusa', () => {
+  // Medido em 14/12/2026: entrar estando noutra caçada troca direto; e "Aguarde N s para trocar de
+  // caçada" passa sozinho. A primeira Escada saía antes e tomava a espera por recusa — e saltou
+  // cinco caçadas até o tempo passar.
+  const lugares = ler('lugares.js');
+  assert.match(lugares, /if \(!\(e\.espera > 0\) \|\| tentativa >= 2\) throw e;/);
+  for (const f of ['escada.js', 'cacadas.js']) {
+    const fonte = ler(f);
+    const corpo = fonte.slice(fonte.indexOf(f === 'escada.js' ? 'const batida' : 'const ir = async'));
+    const ate = corpo.slice(0, corpo.indexOf('\n  };\n'));
+    assert.ok(!ate.includes("'cacada.sair'"), `${f} não sai antes de entrar`);
+    assert.match(ate, /PPX\.lugares\.entrar\(/, `${f} entra pelo lugares.js, que espera o jogo`);
+  }
+  assert.match(ler('jogo-main.js'), /Aguarde \(\\d\+\) \?s/, 'a ponte lê a espera do aviso do jogo');
+});
+
+test('Loja: nunca compra mais do que o saldo paga nem mais do que o teto', () => {
+  assert.deepEqual(quantoComprar({ pedido: 10, preco: 5, saldo: 14803 }), { qty: 10, motivo: '' });
+  assert.deepEqual(quantoComprar({ pedido: 1000, preco: 35, saldo: 14803 }), { qty: 422, motivo: 'cortado pelo saldo' });
+  assert.equal(quantoComprar({ pedido: 1, preco: 120, saldo: 100 }).qty, 0, 'não paga um Max Revive');
+  assert.equal(quantoComprar({ pedido: 99999999, preco: 2, saldo: 1e12 }).qty, TETO, 'um zero a mais esbarra no teto');
+  assert.equal(quantoComprar({ pedido: 0, preco: 5, saldo: 100 }).qty, 1, 'nunca menos de 1');
+  assert.equal(quantoComprar({ pedido: 10, preco: 0, saldo: 100 }).qty, 0, 'sem preço não compra');
+  assert.equal(quantoComprar({ pedido: 10, preco: 5, saldo: NaN }).qty, 0, 'saldo não lido não compra');
+});
+
+test('Loja: os grupos são os da aba Dólar do jogo', () => {
+  assert.equal(grupoDe('capsule'), 'Pokébolas');
+  assert.equal(grupoDe('potion'), 'Poções');
+  assert.equal(grupoDe('revive'), 'Revives');
+  assert.equal(grupoDe('material'), 'Utilitários');
+});
+
+test('Loja: compra só o que a loja de dólar vende, pela fila, e confere pelo saldo', () => {
+  const fonte = ler('loja-rapida.js');
+  assert.match(fonte, /x\.in_shop === true/, 'só itens da loja de dólar');
+  assert.match(fonte, /jogo\.chamar\('shop\.buy', \{ itemId: id, qty: plano\.qty \}\)/);
+  assert.match(fonte, /PPX\.esperarAVez\(MINHA_VEZ/, 'a compra pede a vez');
+  assert.match(fonte, /depois >= antes/, 'resposta sem gasto não conta como compra');
+  assert.ok(!/setInterval|setTimeout\(\s*comprar/.test(fonte), 'não compra sozinha');
+});
+
+test('Venda: o que o jogo protege, esta ferramenta também protege — e mais', () => {
+  const { motivoParaFicar } = venda;
+  const cfg = { qualidades: ['comum', 'raro'], teto: 100, ivMax: 0 };
+  const P = (x) => ({ id: 'a', speciesId: 'caterpie', level: 1, quality: 'comum', ivs: { hp: 10 }, ...x });
+  assert.equal(motivoParaFicar(P({}), cfg), '');
+  assert.equal(motivoParaFicar(P({ locked: true }), cfg), 'travado');
+  assert.equal(motivoParaFicar(P({ shiny: true }), cfg), 'shiny');
+  assert.equal(motivoParaFicar(P({ starter: true }), cfg), 'inicial');
+  assert.equal(motivoParaFicar(P({ origin: 'starter_gift' }), cfg), 'inicial', 'o Charmander da conta veio assim');
+  assert.equal(motivoParaFicar(P({ speciesId: 'ditto' }), cfg), 'Ditto');
+  assert.equal(motivoParaFicar(P({}), cfg, new Set(['a'])), 'equipe ou time guardado');
+  assert.equal(motivoParaFicar(P({ migrationLockUntil: Date.now() + 1e9 }), cfg), 'trazido da conta antiga');
+  for (const q of ['epico', 'lendario', 'mitico', 'desconhecida', undefined])
+    assert.equal(motivoParaFicar(P({ quality: q }), { ...cfg, qualidades: [q] }), 'qualidade protegida', `${q} nunca vai`);
+  assert.equal(motivoParaFicar(P({ quality: 'raro' }), { ...cfg, qualidades: ['comum'] }), 'qualidade não marcada');
+  assert.equal(motivoParaFicar(P({ level: 31 }), { ...cfg, teto: 30 }), 'acima do nível');
+  assert.equal(motivoParaFicar(P({ ivs: { hp: 31, atk: 31 } }), { ...cfg, ivMax: 60 }), 'IV alto');
+  assert.equal(motivoParaFicar(P({ ivs: { hp: 30, atk: 30 } }), { ...cfg, ivMax: 60 }), '');
+  assert.equal(motivoParaFicar(P({ id: '' }), cfg), 'sem id');
+});
+
+test('Venda: uma escolha guardada por fora não destrava épico para cima', () => {
+  assert.deepEqual(venda.qualidadesValidas(['comum', 'mitico', 'epico', 'raro', 'comum', 7]), ['comum', 'raro']);
+  assert.deepEqual(venda.qualidadesValidas('mitico'), []);
+});
+
+test('Venda: vende em lotes do jogo, pela fila, confere pelo saldo, e importar não liga', () => {
+  const fonte = ler('venda-rapida.js');
+  assert.equal(venda.LOTE, 250, 'o máximo de uma venda no jogo');
+  assert.match(fonte, /jogo\.chamar\('shop\.sellCreatures', \{ creatureIds: lote\.map/);
+  assert.match(fonte, /PPX\.esperarAVez\(MINHA_VEZ/);
+  assert.match(fonte, /if \(!\(depois > antes\)\)/);
+  assert.match(fonte, /ligado: false,/, 'importar nunca liga a venda sozinha');
+  assert.match(fonte, /const \{ ultima, \.\.\.auto \} = cfg\.auto;/, 'o carimbo não viaja');
+});
+
+test('Ginásio: só a tentativa grátis, e diz o que falta', () => {
+  const G = (x) => ({ id: 'kanto_brock', active: true, wonToday: false, nextAttemptCost: 0, teamEligible: true, checks: [], info: { leader: 'Brock' }, ...x });
+  assert.deepEqual(gym.planoDoDia([G({})]).vai, [{ id: 'kanto_brock', nome: 'Brock' }]);
+  assert.equal(gym.planoDoDia([G({ active: false })]).vai.length, 0, 'fechado hoje');
+  assert.equal(gym.planoDoDia([G({ wonToday: true })]).nao[0].motivo, 'já vencido hoje');
+  assert.equal(gym.planoDoDia([G({ nextAttemptCost: 50 })]).nao[0].motivo, 'a tentativa grátis acabou', 'nunca paga');
+  // Medido em 14/12/2026 na conta do dono: equipe só com o Charmander.
+  const falta = gym.planoDoDia([G({ teamEligible: true, checks: [{ key: 'equipped', actual: 1, required: 3, passed: false }] })]).nao[0].motivo;
+  assert.equal(falta, 'falta equipe com 3 Pokémon (tem 1)');
+  assert.equal(gym.planoDoDia([G({}), G({ id: 'kanto_erika', info: { leader: 'Erika' } })], ['kanto_erika']).vai[0].nome, 'Erika');
+});
+
+test('Ginásio: nunca escreve diamante, e devolve time e caçada', () => {
+  const fonte = ler('gym.js');
+  assert.doesNotMatch(fonte.replace(/\/\/.*$/gm, ''), /diamond|gems/, 'nenhum caminho que pague com diamante');
+  assert.match(fonte, /pay: 'gold'/);
+  assert.match(fonte, /o\.regions\[k\] === true/, 'só as regiões que a conta abriu');
+  assert.match(fonte, /PPX\.esperarAVez\(MINHA_VEZ/);
+  assert.match(fonte, /finally \{[\s\S]*PPX\.times\.usar\(\{ nome: 'o time de antes'[\s\S]*PPX\.lugares\.entrar\(voltarPara/);
+});
+
+test('Rampage: entra só quando pode, e diz por quê', () => {
+  const S = (t, x = {}) => ({ enabled: true, team: [{ name: 'Charmander' }], today: { running: false, attempts: 0, limit: -1, ...t }, ...x });
+  assert.equal(rampage.podeEntrar(S({})), '', 'limit -1 é sem limite (medido em 14/12/2026)');
+  assert.match(rampage.podeEntrar(S({ running: true })), /a correr/);
+  assert.match(rampage.podeEntrar(S({ attempts: 3, limit: 3 })), /acabaram/);
+  assert.match(rampage.podeEntrar(S({}, { team: [] })), /vazio/);
+  assert.match(rampage.podeEntrar(S({}, { enabled: false })), /desligada/);
+});
+
+test('Eventos: só o que está pronto e ligado', () => {
+  const cfg = { diario: true, chefe: true };
+  assert.deepEqual(eventos.tarefas({ cfg, diario: { enabled: true, can_claim: true }, chefe: { raid: { available: true } } }), ['diario', 'chefe']);
+  assert.deepEqual(eventos.tarefas({ cfg, diario: { enabled: true, can_claim: false }, chefe: { raid: { available: true, participating: true } } }), []);
+  assert.deepEqual(eventos.tarefas({ cfg, diario: {}, chefe: { raid: { available: true, queuePosition: 3 } } }), [], 'já na fila');
+  assert.deepEqual(eventos.tarefas({ cfg: {}, diario: { enabled: true, can_claim: true }, chefe: {} }), [], 'desligado não faz');
+});
+
+test('Cassino: lotes do jogo, nunca além do saldo', () => {
+  assert.deepEqual(cassino.lotes({ quero: 25, preco: 250000, saldo: 1e9, porCompra: 10 }), [10, 10, 5]);
+  assert.deepEqual(cassino.lotes({ quero: 25, preco: 250000, saldo: 14793, porCompra: 10 }), [], 'a conta do dono não paga uma');
+  assert.deepEqual(cassino.lotes({ quero: 25, preco: 250000, saldo: 800000, porCompra: 10 }), [3]);
+  assert.deepEqual(cassino.lotes({ quero: 5, preco: 0, saldo: 1e9, porCompra: 10 }), []);
+  assert.ok(!/diamond/.test(ler('cassino.js')));
+});
+
+test('Raridades: só lê, shiny e melhor qualidade primeiro', () => {
+  const l = raridades.linhas({
+    equipe: [{ id: '1', speciesId: 'charmander', quality: 'comum', qualityMult: 1.29, ivs: { hp: 10 } }],
+    mochila: [{ id: '2', speciesId: 'ariados', quality: 'mitico', qualityMult: 1.99 }, { id: '1', speciesId: 'charmander' }],
+    deposito: [{ id: '3', speciesId: 'caterpie', quality: 'comum', qualityMult: 1.22, shiny: true }],
+  });
+  assert.deepEqual(l.map((x) => x.id), ['3', '2', '1']);
+  assert.equal(l.find((x) => x.id === '1').onde, 'equipe');
+  assert.doesNotMatch(ler('raridades.js'), /chamar\('(shop|creature|awakening|team)\./, 'não muda nada');
+});
+
+test('Layout: só escreve chaves de posição, com a forma que o jogo grava', () => {
+  const r = layout.filtrar({
+    jogo: {
+      'pokepixel.win.pos.store': { x: 274, y: 0 },
+      'pokepixel.win.size.store': { w: 860, h: 560 },
+      'pokepixel.session': 'roubar',
+      'pokepixel.win.pos.inv': { x: 'a', y: 1 },
+      'pokepixel.win.pos.mais': { x: 1, y: 2, extra: 3 },
+      'pokepixel.win.size.zero': { w: 0, h: 10 },
+    },
+    pacote: { 'lioncode:times:posicao': { x: 10, y: 20 }, 'lioncode:times:v2': [], 'lioncode:pokepixel:menu-pos': { x: 1, y: 1 } },
+  });
+  assert.deepEqual(Object.keys(r.jogo).sort(), ['pokepixel.win.pos.store', 'pokepixel.win.size.store'], 'a sessão do jogo nunca');
+  assert.deepEqual(Object.keys(r.pacote).sort(), ['lioncode:pokepixel:menu-pos', 'lioncode:times:posicao'], 'os times não');
+});
+
+test('Sem gráfico: devolve o ritmo do jogo ao desligar, e não pisa o atalho do Ginásio', () => {
+  assert.match(semGrafico, /window\.requestAnimationFrame = ativo \? rafLento : rafOriginal;/);
+  assert.match(semGrafico, /if \(!e\.altKey \|\| !e\.shiftKey/, 'só com Shift');
+  assert.match(ler('gym.js'), /if \(!e\.altKey \|\| e\.shiftKey/, 'o Ginásio ignora Alt+Shift');
+  const m = JSON.parse(ler('manifest.json'));
+  assert.ok(m.content_scripts.find((b) => b.world === 'MAIN').js.includes('sem-grafico.js'), 'roda no mundo da página');
+});
+
+test('Arena: só os ataques grátis, nunca diamante nem ticket', () => {
+  const fonte = ler('arena.js');
+  assert.match(fonte, /max_tickets: 0,\s*max_diamonds: 0,/);
+  assert.doesNotMatch(fonte, /pvp\.defense\.refresh|extra_used|max_diamonds: [^0]/, 'nem atualizar rivais, nem extra pago');
+  const st = (x) => ({ enabled: true, rules: { team_size: 6, require_defense_to_attack: true }, defense: { complete: true }, attempts: { remaining: 5 }, opponents: [{ trainer_id: 'a', name: 'A', power: 3577 }, { trainer_id: 'b', name: 'B', power: 2673 }], ...x });
+  const seis = ['1', '2', '3', '4', '5', '6'];
+  assert.equal(arena.motivoParaNao(st({}), seis), '');
+  assert.match(arena.motivoParaNao(st({ defense: { complete: false, valid_count: 0, required: 6 } }), seis), /defesa/, 'a conta do dono, medida em 14/12/2026');
+  assert.match(arena.motivoParaNao(st({ attempts: { remaining: 0, extra_remaining: 5 } }), seis), /acabaram/, 'os extras são pagos: não conta');
+  assert.match(arena.motivoParaNao(st({}), ['1']), /6 Pokémon/);
+  assert.equal(arena.escolherRival(st({}).opponents).trainer_id, 'b', 'o de menor poder');
+  assert.equal(arena.escolherRival([{ trainer_id: 'a', used: true }]), null);
+});
+
+test('Senha: só aparece na tela de login, nunca em trocar senha nem em excluir conta', () => {
+  const C = (type, autocomplete = '') => ({ type, autocomplete });
+  assert.equal(senha.ehLogin([C('email', 'email'), C('password', 'current-password')]), true, 'o login do jogo novo');
+  assert.equal(senha.ehLogin([C('text', 'username'), C('password'), C('checkbox')]), true, 'lembrar-me não conta');
+  // Os três formulários de senha das configurações da conta, lidos no código do jogo em 14/12/2026:
+  assert.equal(senha.ehLogin([C('password', 'current-password'), C('password', 'new-password'), C('password', 'new-password')]), false, 'trocar a senha');
+  assert.equal(senha.ehLogin([C('password', 'current-password'), C('text', 'one-time-code')]), false, 'verificação em duas etapas');
+  assert.equal(senha.ehLogin([C('text', 'off'), C('password', 'current-password'), C('text', 'one-time-code')]), false, 'excluir a conta');
+  assert.equal(senha.ehLogin([C('password')]), false, 'só a senha');
+  assert.equal(senha.ehLogin([C('password', 'new-password'), C('email', 'email')]), false, 'cadastro');
+  assert.match(ler('senha.js'), /if \(!form\) return false;/, 'sem formulário, fica de fora');
+});
