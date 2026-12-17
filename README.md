@@ -1,5 +1,13 @@
 # PokePixel — qualidade de vida
 
+## 2.1 — compras e resgates com horário
+
+A Loja rápida volta a comprar sozinha, como na 1.41: um "ter" por item com margem de ± %, reserva
+de dólares e agenda ("a cada X a Y min" ou janelas de horário com dias). Os Eventos ganharam uma
+agenda por linha para as tarefas diárias, semanais e mensais, a Jornada e as metas de espécie, e o
+"pegar tudo" da Fazenda e da Mina. Só resgata e coleta: nunca melhora, evolui, troca nem acelera as
+instalações.
+
 ## 2.0 — o jogo novo
 
 Em dezembro de 2026 o PokePixel trocou de motor: saiu o jogo antigo e entrou um cliente novo, com
@@ -28,8 +36,8 @@ código da 1.41 está em `legado/`, como referência, e não entra no pacote.
 
 **O Auto-Helper do jogo novo** faz sozinho, para todos, poção, reviver, troca do Pokémon desmaiado e
 captura de Pokémon normais. A venda automática exige VIP Hunt ou a Licença de Auto Venda, e a compra
-automática ("Auto Refil") é exclusiva do VIP Hunt — por isso a Loja rápida e a Venda rápida ainda
-fazem falta a quem não tem VIP.
+automática ("Auto Refil") é exclusiva do VIP Hunt — por isso a Loja rápida (que agora também compra
+sozinha, por agenda) e a Venda rápida ainda fazem falta a quem não tem VIP.
 
 ### Times
 
@@ -53,8 +61,22 @@ Compra pela mesma chamada do botão Comprar do jogo (`shop.buy`), lendo o saldo 
 mais do que o saldo paga, e nunca mais de 10.000 de uma vez. Só dá a compra por feita se o saldo
 baixou. Medido em 14/12/2026: 1 Poké Ball, de 762 para 763, e o saldo de $14.803 para $14.798.
 
-Não compra sozinha. A reposição automática é o que o jogo vende como VIP; fica para quando o dono
-decidir.
+**Comprar sozinha** (17/12/2026, como era na 1.41). Cada item ganha um campo "ter": quanto você
+quer ter dele (vazio é "não comprar este"). Ligada, a loja faz uma rodada **a cada X a Y minutos**
+(sorteado de novo a cada rodada) ou **uma vez dentro de cada janela de horário** — `08:00-09:00,
+20:00-21:00` — nos dias escolhidos (vazio é todo dia; `seg, qui`, `1, 15`, `última sexta`… o mesmo
+calendário da Venda rápida e do Ginásio). Por minutos, ligar já faz a primeira rodada; por horário,
+ela cai dentro da próxima janela.
+
+Em cada rodada o "ter" de cada item é sorteado dentro da margem **± %** escolhida (10% por padrão:
+"ter 1000" vira um número entre 900 e 1100), para a mochila não terminar sempre no mesmo número
+redondo, e compra-se só a diferença para o que você já tem — ter mais não devolve nada, só não
+compra. O campo "Nunca gastar abaixo de $" é uma reserva: a soma das compras da rodada cabe sempre no
+saldo menos a reserva, item a item, na ordem da loja (Pokébolas primeiro).
+
+Cada compra pede a vez na fila das ferramentas e só conta se o saldo baixou. Os "ter", a margem, a
+reserva e a agenda viajam no Exportar; ligada não — importar sempre chega desligado. A conta é
+`planoDeCompra`, pura e com testes em `testes/jogo-novo.test.mjs`.
 
 ### Venda rápida
 
@@ -82,8 +104,33 @@ fim. Pode rodar sozinha, uma tentativa por janela de horário.
 
 ### Eventos
 
-Resgata o presente diário, as missões concluídas (de hora em hora) e entra na raid do World Boss
-quando ela abre. Cada coisa tem a sua caixa; nada disso gasta.
+Cada coisa tem a sua caixa; nada disso gasta:
+
+- **presente diário** (o calendário de 28 dias), assim que libera;
+- **tarefas diárias, semanais e mensais** (17/12/2026): as concluídas e não resgatadas de cada aba,
+  pelo mesmo pedido do botão "Resgatar" do jogo. O painel mostra os pontos de hoje, da semana e do
+  mês; as recompensas por pontos (Safari Ticket aos 100 do dia, caixas e cartas da semana e do mês)
+  o jogo entrega sozinho;
+- **quests da Jornada** ("Alcance o nível 75"…), só quando há alguma pronta;
+- **metas de captura e de derrota** por espécie (as bolas que o jogo dá aos 25, 100, 500… de cada
+  Pokémon);
+- **Fazenda e Mina** (17/12/2026): o "pegar tudo" de cada uma — o mesmo pedido do botão do jogo — e,
+  se houver, os achados raros. Elas guardam até 12 horas de produção, então o padrão é 09:00 e 21:00;
+  só pega, nunca melhora, evolui, troca de trabalhador nem acelera (isso gasta);
+- **raid do World Boss**: entra quando abre.
+
+O presente e a raid são conferidos a cada minuto. **Tarefas diárias, semanais, mensais, "Jornada e
+metas" e "Fazenda e Mina"** têm cada uma a sua agenda (17/12/2026): as janelas de horário que você quiser, separadas por
+vírgula — `10:00-10:10, 15:00-15:10, 23:00-23:10` — e os dias, pelo mesmo calendário da Loja e da
+Venda: todo dia, dias da semana (`dom` = uma vez por semana), dias do mês (`último` = uma vez por
+mês) ou "última sexta". O resgate acontece uma vez dentro de cada janela, num instante sorteado
+nela, e o painel mostra quando é o próximo. Os padrões caem antes de cada virada medida no jogo: as
+diárias às 10h, 15h e 23h; as semanais no domingo às 23h (a semana vira na segunda); as mensais no
+último dia do mês às 23h; Jornada e metas às 10h e 23h. "Resgatar tudo agora" resgata na hora o que
+estiver ligado, sem gastar as janelas.
+
+Fazer as tarefas — ginásio, giros de Despertar, Shards, EV Workout, profissões, PvP — fica de fora:
+cada uma gasta ou destrói alguma coisa, e por enquanto o dono quis só resgatar.
 
 ### Cassino
 
@@ -253,7 +300,7 @@ zoom no mapa atrás dele); fora deles, a roda continua sendo do jogo.
 | Ocultar popups | esconde os popups que aparecem ao passar o mouse | Alt+B esconde · Alt+N mostra |
 | Sem gráfico | desliga o desenho do mapa e congela a caçada; o jogo continua rodando | Alt+G desliga · Alt+H liga |
 | Senha | guarda usuário e senha e os cola no login | botões na tela de login |
-| Loja rápida | compra pokébolas, poções e revives sem abrir a loja | Alt+C esconde · Alt+V mostra |
+| Loja rápida | compra pokébolas, poções e revives sem abrir a loja, e compra sozinha por agenda até o "ter" ± margem | Alt+C esconde · Alt+V mostra |
 | Venda rápida | vende pokémon pelas raridades que você marcar | Alt+D esconde · Alt+F mostra |
 | Layout padrão | põe as janelas do jogo no lugar que você escolheu | Alt+J esconde · Alt+K mostra · Alt+L arruma |
 | Times | guarda composições de equipe e troca para uma delas num clique | Alt+T esconde · Alt+Y mostra |

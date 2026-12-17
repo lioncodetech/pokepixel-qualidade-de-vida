@@ -83,7 +83,16 @@
     'shop.buy',
     // eventos
     'daily.claim',
+    'dailyTasks.list',
+    'dailyTasks.claimAll',
+    'quests.list',
     'quests.claimAll',
+    'goals.list',
+    'goals.claimAll',
+    // profissões: só ver e pegar o que a Fazenda e a Mina produziram
+    'profession.facility.view',
+    'profession.facility.collect',
+    'profession.facility.collect_special',
     'events.overview',
     'events.calendar',
     'rampage.info',
@@ -351,7 +360,7 @@
    */
   const ESPACO = 1100;
   const TENTATIVAS = [1500, 3000, 6000];
-  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|casino\.get|awakening\.(config|preview|history))/;
+  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|casino\.get|awakening\.(config|preview|history))/;
   const filas = new Map();
   const aCaminho = new Map();
   const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));

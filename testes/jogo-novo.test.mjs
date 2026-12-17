@@ -18,7 +18,7 @@ const carregar = (nome) => {
 
 const { plano } = carregar('times.js');
 const { escolher, deveTrocar } = carregar('escada.js');
-const { quantoComprar, grupoDe, TETO } = carregar('loja-rapida.js');
+const { quantoComprar, grupoDe, TETO, MARGEM_MAX, alvoSorteado, planoDeCompra } = carregar('loja-rapida.js');
 const venda = carregar('venda-rapida.js');
 const gym = carregar('gym.js');
 const rampage = carregar('rampage.js');
@@ -200,6 +200,63 @@ test('Loja: nunca compra mais do que o saldo paga nem mais do que o teto', () =>
   assert.equal(quantoComprar({ pedido: 10, preco: 5, saldo: NaN }).qty, 0, 'saldo não lido não compra');
 });
 
+// A compra sozinha gasta dinheiro sem ninguém a clicar. Os preços são os da aba Dólar,
+// medidos em 14/12/2026 (Poké Ball $5, Ultra Ball $35, Max Revive $120).
+const LOJA = [
+  { id: 'pokeball', nome: 'Poké Ball', preco: 5 },
+  { id: 'ultraball', nome: 'Ultra Ball', preco: 35 },
+  { id: 'maxrevive', nome: 'Max Revive', preco: 120 },
+];
+const meio = () => 0.5; // sorteio no meio: margem nenhuma
+const baixo = () => 0; // o menor alvo da margem
+const alto = () => 0.999999; // o maior
+
+test('Compra sozinha: compra a diferença para o "ter", e só dos itens com "ter"', () => {
+  const plano = planoDeCompra({ itens: LOJA, alvos: { ultraball: 1000 }, estoque: { ultraball: 700, pokeball: 0 }, saldo: 1e6, margemPct: 10, sorte: meio });
+  assert.deepEqual(plano.map((p) => [p.id, p.qty]), [['ultraball', 300]]);
+  // Ter mais que o alvo não devolve nada: só não compra.
+  assert.deepEqual(planoDeCompra({ itens: LOJA, alvos: { ultraball: 1000 }, estoque: { ultraball: 1500 }, saldo: 1e6, sorte: meio }), []);
+});
+
+test('Compra sozinha: o alvo é sorteado dentro de ± margem, nas duas pontas', () => {
+  assert.equal(alvoSorteado(1000, 10, baixo), 900);
+  assert.equal(alvoSorteado(1000, 10, alto), 1100);
+  assert.equal(alvoSorteado(1000, 10, meio), 1000);
+  assert.equal(alvoSorteado(1000, 0, alto), 1000, 'margem zero é o alvo exato');
+  assert.equal(alvoSorteado(1000, 500, alto), 1000 * (1 + MARGEM_MAX / 100), 'margem acima do teto esbarra nele');
+  assert.equal(alvoSorteado(1000, -20, baixo), 1000, 'margem negativa vale zero');
+  const base = { itens: LOJA, alvos: { pokeball: 1000 }, estoque: { pokeball: 950 }, saldo: 1e6, margemPct: 10 };
+  assert.deepEqual(planoDeCompra({ ...base, sorte: baixo }), [], 'alvo sorteado 900: com 950 não compra');
+  assert.equal(planoDeCompra({ ...base, sorte: alto })[0].qty, 150, 'alvo sorteado 1100: compra 150');
+});
+
+test('Compra sozinha: a reserva nunca é gasta, somando todas as compras da rodada', () => {
+  const plano = planoDeCompra({
+    itens: LOJA,
+    alvos: { pokeball: 100, ultraball: 100 },
+    estoque: {},
+    saldo: 2000,
+    reserva: 1000,
+    sorte: meio,
+  });
+  // $1000 livres: 100 Poké Balls ($500) e o resto, $500, paga 14 Ultra Balls.
+  assert.deepEqual(plano.map((p) => [p.id, p.qty]), [['pokeball', 100], ['ultraball', 14]]);
+  assert.ok(plano.reduce((t, p) => t + p.custo, 0) <= 1000);
+});
+
+test('Compra sozinha: saldo na reserva, não lido ou "ter" de lixo não compram nada', () => {
+  const base = { itens: LOJA, alvos: { pokeball: 100 }, estoque: {}, sorte: meio };
+  assert.deepEqual(planoDeCompra({ ...base, saldo: 500, reserva: 500 }), []);
+  assert.deepEqual(planoDeCompra({ ...base, saldo: NaN }), []);
+  assert.deepEqual(planoDeCompra({ ...base, alvos: { pokeball: 'muito' }, saldo: 1e6 }), []);
+  assert.deepEqual(planoDeCompra({ ...base, alvos: { pokeball: -5 }, saldo: 1e6 }), []);
+});
+
+test('Compra sozinha: "ter" enorme esbarra no teto de uma chamada', () => {
+  const [p] = planoDeCompra({ itens: LOJA, alvos: { pokeball: 1e9 }, estoque: {}, saldo: 1e12, sorte: meio });
+  assert.equal(p.qty, TETO);
+});
+
 test('Loja: os grupos são os da aba Dólar do jogo', () => {
   assert.equal(grupoDe('capsule'), 'Pokébolas');
   assert.equal(grupoDe('potion'), 'Poções');
@@ -213,7 +270,22 @@ test('Loja: compra só o que a loja de dólar vende, pela fila, e confere pelo s
   assert.match(fonte, /jogo\.chamar\('shop\.buy', \{ itemId: id, qty: plano\.qty \}\)/);
   assert.match(fonte, /PPX\.esperarAVez\(MINHA_VEZ/, 'a compra pede a vez');
   assert.match(fonte, /depois >= antes/, 'resposta sem gasto não conta como compra');
-  assert.ok(!/setInterval|setTimeout\(\s*comprar/.test(fonte), 'não compra sozinha');
+  // Até 17/12/2026 a loja não comprava sozinha. Agora compra, a pedido do dono, como a 1.41: só
+  // ligada, pela agenda partilhada, pela conta pura do plano, pedindo a vez e conferindo pelo saldo.
+  const volta = fonte.slice(fonte.indexOf('const comprarSozinha = async'), fonte.indexOf("$('[data-auto]').addEventListener"));
+  assert.match(volta, /if \(!cfg\.auto\.ligado\) return;/, 'só compra ligada');
+  assert.match(volta, /planoDeCompra\(\{ itens, alvos: cfg\.alvos, estoque, saldo, reserva: cfg\.reserva, margemPct: cfg\.margem \}\)/);
+  assert.match(volta, /PPX\.esperarAVez\(MINHA_VEZ/, 'a rodada pede a vez');
+  assert.match(volta, /depois >= antes/, 'rodada sem gasto não conta como compra');
+  assert.match(volta, /await lerConta\(\)/, 'lê o saldo da hora antes de planejar');
+  assert.ok(!/setInterval/.test(fonte), 'nada de relógio fixo: cada rodada marca a seguinte');
+  assert.match(fonte, /PPX\?\.agenda\?\.esperaDaAgenda\(/, 'os horários são os do calendário partilhado');
+  assert.match(fonte, /montarControles\(/, 'os dias são os do editor partilhado');
+  assert.match(fonte, /agenda\?\.valida\(/, 'não liga um relógio que nunca dispara');
+  // Ligar não viaja no exportar, e importar nunca liga.
+  const coletar = fonte.slice(fonte.indexOf('coletar: () =>'), fonte.indexOf('aplicar: (d)'));
+  assert.match(coletar, /ligado: _ligado/, 'o ligado fica fora do pacote');
+  assert.match(fonte, /\/\/ Importar nunca liga a compra sozinha[^\n]*\n\s*ligado: false,/);
 });
 
 test('Venda: o que o jogo protege, esta ferramenta também protege — e mais', () => {
@@ -288,6 +360,107 @@ test('Eventos: só o que está pronto e ligado', () => {
   assert.deepEqual(eventos.tarefas({ cfg, diario: { enabled: true, can_claim: false }, chefe: { raid: { available: true, participating: true } } }), []);
   assert.deepEqual(eventos.tarefas({ cfg, diario: {}, chefe: { raid: { available: true, queuePosition: 3 } } }), [], 'já na fila');
   assert.deepEqual(eventos.tarefas({ cfg: {}, diario: { enabled: true, can_claim: true }, chefe: {} }), [], 'desligado não faz');
+});
+
+// As formas abaixo são as lidas na conta do dono em 17/12/2026 (`dailyTasks.list`, `quests.list`,
+// `goals.list`), encurtadas.
+const T = (completed, claimed) => ({ completed, claimed });
+
+test('Eventos: resgata só as abas de tarefas com algo concluído e não resgatado', () => {
+  const lista = {
+    enabled: true,
+    tasks: [T(true, true), T(true, false), T(false, false)],
+    weekly: { enabled: true, tasks: [T(true, true), T(false, false)] },
+    monthly: { enabled: true, tasks: [T(true, false)] },
+  };
+  assert.deepEqual(eventos.periodosProntos(lista), ['daily', 'monthly']);
+  assert.deepEqual(eventos.periodosProntos({ ...lista, monthly: { ...lista.monthly, enabled: false } }), ['daily']);
+  assert.deepEqual(eventos.periodosProntos({ ...lista, enabled: false }), [], 'tarefas desligadas no jogo');
+  assert.deepEqual(eventos.periodosProntos(null), []);
+  assert.deepEqual(eventos.periodosProntos({ enabled: true, tasks: [T(true, true)] }), [], 'tudo já resgatado');
+});
+
+test('Eventos: conta as metas prontas de captura e de derrota, e as quests da Jornada', () => {
+  const metas = {
+    data: [
+      { species_id: 'ekans', capture_tiers: [T(true, false), T(true, true)], kill_tiers: [T(true, false), T(false, false)] },
+      { species_id: 'caterpie', capture_tiers: [T(false, false)], kill_tiers: [] },
+      { species_id: 'pidgey', elements: ['normal'], futuro_tiers: [T(true, false)] },
+    ],
+  };
+  assert.equal(eventos.metasProntas(metas), 3, 'qualquer lista *_tiers conta, inclusive uma nova');
+  assert.equal(eventos.metasProntas({ data: [] }), 0);
+  assert.equal(eventos.metasProntas(null), 0);
+  assert.equal(eventos.questsProntas({ data: [T(true, false), T(true, true), T(false, false)] }), 1);
+  assert.equal(eventos.questsProntas(undefined), 0);
+});
+
+test('Eventos: cada resgate tem a sua agenda, e os padrões caem antes de cada virada', () => {
+  const caixa = { exports: {} };
+  new Function('module', ler('agenda.js'))(caixa);
+  const agenda = caixa.exports;
+  assert.deepEqual(eventos.LINHAS.map((l) => l.id), ['daily', 'weekly', 'monthly', 'extras', 'coleta']);
+  for (const l of eventos.LINHAS)
+    assert.ok(agenda.valida({ modo: 'horarios', horarios: l.horarios, dias: l.dias }), `${l.nome}: o padrão não vale`);
+  // Quinta, 17/12/2026, 11:00: a diária cai às 15h de hoje, a semanal no domingo 23h, a mensal no
+  // dia 31 às 23h — e esta última está a mais de 14 dias, perto do limite do relógio.
+  const agora = new Date(2026, 11, 17, 11, 0);
+  const em = (l) => new Date(agora.getTime() + agenda.esperaDaAgenda({ horarios: l.horarios, dias: l.dias }, 0, agora, () => 0));
+  const [d, w, m] = eventos.LINHAS;
+  assert.deepEqual([em(d).getDate(), em(d).getHours()], [17, 15]);
+  assert.deepEqual([em(w).getDay(), em(w).getDate(), em(w).getHours()], [0, 20, 23]);
+  assert.deepEqual([em(m).getDate(), em(m).getHours()], [31, 23]);
+  // Uma vez por janela: com a das 15h já feita, a próxima é a das 23h.
+  const feita = new Date(2026, 11, 17, 15, 5).getTime();
+  const depois = new Date(2026, 11, 17, 15, 6);
+  const prox = new Date(depois.getTime() + agenda.esperaDaAgenda({ horarios: d.horarios, dias: d.dias }, feita, depois, () => 0));
+  assert.equal(prox.getHours(), 23);
+});
+
+test('Eventos: quem vinha de dez em dez minutos chega com as mesmas coisas ligadas', () => {
+  const de = eventos.migrar({ diario: true, tarefas: true, missoes: false, metas: true, chefe: false, ultimasRecompensas: 5 });
+  assert.equal(de.diario, true);
+  assert.deepEqual(Object.fromEntries(Object.entries(de.agendas).map(([k, v]) => [k, v.ligado])), { daily: true, weekly: true, monthly: true, extras: true, coleta: false });
+  assert.equal(de.agendas.daily.horarios, '10:00-10:10, 15:00-15:10, 23:00-23:10');
+  assert.equal(eventos.migrar({}).agendas.daily.ligado, false, 'novo começa desligado');
+  assert.equal(eventos.migrar(null).agendas.weekly.dias, 'dom');
+  // O que a pessoa escolheu vence o padrão, e lixo não entra.
+  const escolhido = eventos.migrar({ agendas: { monthly: { ligado: true, horarios: '08:00-08:05', dias: '1', ultima: 9 }, daily: { ligado: 'sim', horarios: 42 } } });
+  assert.deepEqual(escolhido.agendas.monthly, { ligado: true, horarios: '08:00-08:05', dias: '1', ultima: 9 });
+  assert.equal(escolhido.agendas.daily.ligado, false);
+  assert.equal(escolhido.agendas.daily.horarios, eventos.LINHAS[0].horarios);
+});
+
+test('Eventos: a Fazenda e a Mina só são coletadas quando há o que pegar', () => {
+  // A forma lida em 17/12/2026, encurtada: 71 guardados, nada raro.
+  assert.deepEqual(eventos.coletaPronta({ data: { stored: 71, special: [] } }), { comum: true, especial: false });
+  assert.deepEqual(eventos.coletaPronta({ data: { stored: 0, special: [{ item_id: 'prof_gem' }] } }), { comum: false, especial: true });
+  assert.deepEqual(eventos.coletaPronta({ data: { stored: 0 } }), { comum: false, especial: false });
+  assert.deepEqual(eventos.coletaPronta(null), { comum: false, especial: false });
+  assert.deepEqual(eventos.INSTALACOES.map(([id]) => id), ['farm', 'mine']);
+});
+
+test('Eventos e Loja: espera de mais de ~24,8 dias dorme em pedaços em vez de disparar já', () => {
+  assert.equal(eventos.LIMITE_DO_RELOGIO, 2 ** 31 - 1);
+  assert.match(ler('eventos.js'), /setTimeout\(\(\) => \(ms > LIMITE_DO_RELOGIO \? agendar\(id\) : void disparar\(id\)\), Math\.min\(ms, LIMITE_DO_RELOGIO\)\)/);
+  assert.match(ler('loja-rapida.js'), /setTimeout\(\(\) => \(ms > LIMITE \? agendar\(\) : void rodada\(\)\), Math\.min\(ms, LIMITE\)\)/);
+});
+
+test('Eventos: resgatar não gasta — a ponte não deixa fazer as tarefas por aqui', () => {
+  const fonte = ler('eventos.js');
+  const chamadas = [...fonte.matchAll(/jogo\.chamar\('([\w.]+)'/g)].map((m) => m[1]);
+  for (const c of chamadas)
+    assert.match(
+      c,
+      /^(daily\.(status|claim)|dailyTasks\.(list|claimAll)|quests\.(list|claimAll)|goals\.(list|claimAll)|worldboss\.(state|entrar)|profession\.facility\.(view|collect|collect_special))$/,
+      `${c} não é leitura nem resgate`,
+    );
+  // Da Fazenda e da Mina só se vê e se pega: melhorar, evoluir, trocar de trabalhador e acelerar
+  // gastam, e ficam fora da ponte.
+  const ponte = ler('jogo-main.js');
+  for (const gasta of ['upgrade', 'evolve', 'switch', 'boost']) assert.ok(!ponte.includes(`'profession.facility.${gasta}'`), `${gasta} gasta`);
+  assert.match(fonte, /'profession\.facility\.collect', \{ qty: 0, facility, \.\.\.pedido\(\) \}/, 'qty 0 é o pegar tudo do jogo');
+  assert.match(fonte, /dailyTasks\.claimAll', \{ period, weekly: period === 'weekly' \}/, 'o mesmo pedido do botão do jogo');
 });
 
 test('Cassino: lotes do jogo, nunca além do saldo', () => {
