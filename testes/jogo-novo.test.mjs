@@ -464,6 +464,53 @@ test('Eventos: as missões da guilda só são resgatadas quando o jogo diz que p
   for (const gasta of ['donate', 'buy', 'create', 'apply']) assert.doesNotMatch(ponte, new RegExp(`^\\s*'guild\\.${gasta}',$`, 'm'), `guild.${gasta} não entra na lista`);
 });
 
+test('Eventos: o aviso do Arquipélago Laranja lê a forma medida e avisa uma vez por situação', () => {
+  // A forma lida em 18/12/2026 (sexta) na PokeCartel, encurtada: o jogo ainda não abriu o evento.
+  const regras = { weekdays: [5, 6, 0], open_hour: 0, close_hour: 24, attempts: 5, ticket_item_id: 'arquipelago_ticket' };
+  const lida = { inGuild: true, state: { open: false, enabled: false, week: '2026-12-14', rules: regras, weekly_locked: false } };
+  const A = (state, tickets) => eventos.lerArquipelago({ inGuild: true, state: { ...lida.state, ...state } }, tickets);
+  assert.deepEqual(eventos.lerArquipelago(lida), { chave: 'desligado', texto: 'o jogo ainda não abriu o evento', avisar: false });
+  assert.equal(eventos.lerArquipelago({ inGuild: false, state: { enabled: true, open: true } }).chave, 'sem-guilda');
+  assert.equal(eventos.lerArquipelago(null).avisar, false);
+  const fechado = A({ enabled: true });
+  assert.equal(fechado.avisar, false);
+  assert.match(fechado.texto, /sex, sáb, dom/);
+  // Aberto: avisa, e a chave leva a semana — na semana seguinte avisa de novo.
+  const aberto = A({ enabled: true, open: true }, 0);
+  assert.equal(aberto.avisar, true);
+  assert.equal(aberto.chave, 'aberto:2026-12-14');
+  assert.match(aberto.texto, /nenhum ticket/);
+  assert.notEqual(A({ enabled: true, open: true, week: '2026-12-21' }, 0).chave, aberto.chave);
+  assert.doesNotMatch(A({ enabled: true, open: true }, NaN).texto, /ticket/, 'sem mochila lida, não inventa ticket');
+  // A sala de espera da guilda é outra situação: outro aviso.
+  const sala = A({ enabled: true, open: true, expedition: { status: 'lobby', attempts_left: 4 } }, 2);
+  assert.equal(sala.avisar, true);
+  assert.notEqual(sala.chave, aberto.chave);
+  assert.match(sala.texto, /4 tentativa\(s\) · 2 ticket\(s\)/);
+  assert.equal(A({ enabled: true, open: true, expedition: { status: 'lobby', joined: true } }).avisar, false, 'já dentro, não avisa');
+  assert.equal(A({ enabled: true, open: true, expedition: { status: 'lobby', attempts_left: 0 } }).avisar, false, 'sem tentativas, não avisa');
+  assert.equal(A({ enabled: true, open: true, weekly_locked: true }).avisar, false, 'já foi com outra guilda');
+  // Os tickets vêm do inventory do state.sync.
+  const st = { inventory: [{ itemId: 'awakening_point', qty: 500 }, { itemId: 'arquipelago_ticket', qty: 3 }] };
+  assert.equal(eventos.ticketsDoArquipelago(st), 3);
+  assert.equal(eventos.ticketsDoArquipelago({ inventory: [] }), 0);
+  assert.equal(eventos.ticketsDoArquipelago(null), 0);
+  // O carimbo do aviso é desta máquina: começa vazio e não entra no arquivo exportado.
+  assert.equal(eventos.migrar({}).arqAvisado, '');
+  assert.equal(eventos.migrar({}).arquipelago, false);
+  assert.equal(eventos.migrar({ arquipelago: true }).arquipelago, true);
+  const corpo = ler('eventos.js');
+  const coletar = corpo.slice(corpo.indexOf('coletar: () => ({'), corpo.indexOf('aplicar: (d)'));
+  assert.ok(coletar.includes('arquipelago: cfg.arquipelago,'));
+  assert.ok(!coletar.includes('arqAvisado'), 'o carimbo não viaja');
+  assert.match(corpo, /^\s*novo\.arqAvisado = cfg\.arqAvisado;$/m, 'importar não apaga o carimbo daqui');
+  // Só ler: a ponte deixa passar arq.get e nada que entre, largue, empreste ou compre.
+  const ponte = ler('jogo-main.js');
+  assert.match(ponte, /^\s*'arq\.get',$/m);
+  for (const age of ['join', 'start', 'lend', 'leave', 'abandon', 'buy', 'lever', 'collect', 'clue', 'pickTeam', 'representative'])
+    assert.doesNotMatch(ponte, new RegExp(`'arq\\.${age}'`), `arq.${age} não entra na ponte`);
+});
+
 test('Eventos e Loja: espera de mais de ~24,8 dias dorme em pedaços em vez de disparar já', () => {
   assert.equal(eventos.LIMITE_DO_RELOGIO, 2 ** 31 - 1);
   assert.match(ler('eventos.js'), /setTimeout\(\(\) => \(ms > LIMITE_DO_RELOGIO \? agendar\(id\) : void disparar\(id\)\), Math\.min\(ms, LIMITE_DO_RELOGIO\)\)/);
@@ -476,7 +523,7 @@ test('Eventos: resgatar não gasta — a ponte não deixa fazer as tarefas por a
   for (const c of chamadas)
     assert.match(
       c,
-      /^(daily\.(status|claim)|dailyTasks\.(list|claimAll)|quests\.(list|claimAll)|goals\.(list|claimAll)|guild\.(get|claimAll)|worldboss\.(state|entrar)|profession\.facility\.(view|collect|collect_special))$/,
+      /^(daily\.(status|claim)|dailyTasks\.(list|claimAll)|quests\.(list|claimAll)|goals\.(list|claimAll)|guild\.(get|claimAll)|worldboss\.(state|entrar)|arq\.get|state\.sync|profession\.facility\.(view|collect|collect_special))$/,
       `${c} não é leitura nem resgate`,
     );
   // Da Fazenda e da Mina só se vê e se pega: melhorar, evoluir, trocar de trabalhador e acelerar

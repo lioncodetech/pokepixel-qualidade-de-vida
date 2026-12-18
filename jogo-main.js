@@ -93,6 +93,9 @@
     // entra porque há doação em diamante: doar é só pela ação `guild.doarDolares`, abaixo.
     'guild.get',
     'guild.claimAll',
+    // Arquipélago Laranja (18/12/2026): só LER, para o aviso do Eventos. Entrar, largar, emprestar,
+    // a loja e o resto (arq.join/start/lend/buy…) ficam fora: largar gasta ticket.
+    'arq.get',
     // Tarefas (17/12/2026, pedido do dono): a Forja com Fragmentos, o giro de Shard e o Safari.
     'profession.craft.list',
     'profession.craft.make',
@@ -140,6 +143,7 @@
     'hunt.resume',
     'notice',
     'session.replaced',
+    'arq.updated',
   ]);
 
   const PACIENCIA = 20000;
@@ -400,7 +404,7 @@
    */
   const ESPACO = 1100;
   const TENTATIVAS = [1500, 3000, 6000];
-  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|profession\.craft\.list|safari\.overview|awakening\.refineStatus|guild\.get|casino\.get|awakening\.(config|preview|history))/;
+  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|profession\.craft\.list|safari\.overview|awakening\.refineStatus|guild\.get|arq\.get|casino\.get|awakening\.(config|preview|history))/;
   const filas = new Map();
   const aCaminho = new Map();
   const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));

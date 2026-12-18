@@ -42,6 +42,16 @@
 //   guild.donate { optionId } GASTA (dólares ou diamantes) e guild.buy gasta pontos da guilda:
 //     ficam fora da ponte.
 //
+//   arq.get {} → { inGuild, state: { enabled, open, week, rules, weekly_locked, expedition?, … } }
+//     o Arquipélago Laranja, medido em 18/12/2026 (sexta) na PokeCartel. `enabled: false` é o texto
+//     do jogo "O Arquipélago Laranja ainda não está aberto" — vale para o servidor, não é a guilda.
+//     `open` é a janela do evento (`rules.weekdays` [5,6,0], de `open_hour` a `close_hour`).
+//     `expedition` só existe quando alguém da guilda abre a da semana: `status` ('lobby' é a sala
+//     de espera), `joined`, `live`, `attempts_left` (de `rules.attempts`, 5). `weekly_locked`: já
+//     foi com outra guilda nesta semana. O servidor empurra o mesmo formato em `arq.updated`.
+//     Largar a expedição gasta 1 `arquipelago_ticket` de quem larga; a quantidade vem do
+//     `inventory` do `state.sync`. Aqui só se LÊ e se avisa: entrar, largar e a loja ficam no jogo.
+//
 // Nada aqui gasta nem destrói: resgatar é de graça, e a raid não cobra entrada. FAZER as tarefas
 // (ginásio, despertar, shards, EV…) fica de fora de propósito — cada uma gasta ou destrói alguma
 // coisa, e o dono decidiu, em 17/12/2026, só resgatar por enquanto.
@@ -99,6 +109,44 @@
     return (Array.isArray(d.missions) ? d.missions : []).filter((m) => m && m.canClaim === true && m.claimed !== true).length;
   };
 
+  const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+  /**
+   * O Arquipélago Laranja numa frase, e se vale um aviso. Pura. `chave` muda quando a situação
+   * muda e leva a semana: o aviso sai uma vez por situação nova, não a cada leitura.
+   */
+  const lerArquipelago = (resposta, tickets) => {
+    const st = resposta?.state;
+    if (!resposta || resposta.inGuild !== true) return { chave: 'sem-guilda', texto: 'sem guilda', avisar: false };
+    if (!st || st.enabled !== true) return { chave: 'desligado', texto: 'o jogo ainda não abriu o evento', avisar: false };
+    const regras = st.rules || {};
+    const dias = (Array.isArray(regras.weekdays) ? regras.weekdays : []).map((d) => DIAS_CURTOS[d]).filter(Boolean).join(', ');
+    const semana = String(st.week || '');
+    if (st.open !== true) return { chave: `fechado:${semana}`, texto: `liberado; abre ${dias || 'nos dias do evento'}`, avisar: false };
+    if (st.weekly_locked === true)
+      return { chave: `travado:${semana}`, texto: 'aberto, mas você já foi com outra guilda nesta semana', avisar: false };
+    const n = Number(tickets);
+    const ticket = !Number.isFinite(n)
+      ? ''
+      : n > 0
+        ? ` · ${n} ticket(s)`
+        : ' · nenhum ticket (Vendedora ou Loja de Fragmentos)';
+    const exp = st.expedition;
+    if (!exp) return { chave: `aberto:${semana}`, texto: `aberto agora; a guilda ainda não abriu a expedição${ticket}`, avisar: true };
+    const tentativas = Number.isFinite(Number(exp.attempts_left)) ? Number(exp.attempts_left) : Number(regras.attempts) || 0;
+    if (exp.joined === true)
+      return { chave: `dentro:${semana}`, texto: `você está na expedição · ${tentativas} tentativa(s)${ticket}`, avisar: false };
+    if (exp.live === true)
+      return { chave: `ilha:${semana}`, texto: `a guilda está numa ilha agora · ${tentativas} tentativa(s)${ticket}`, avisar: true };
+    if (tentativas <= 0) return { chave: `acabou:${semana}`, texto: 'as tentativas da semana acabaram', avisar: false };
+    const sala = exp.status === 'lobby' ? 'a guilda abriu a expedição: entre pela janela do Arquipélago' : `expedição: ${exp.status || 'aberta'}`;
+    return { chave: `exp:${semana}:${exp.status || ''}`, texto: `${sala} · ${tentativas} tentativa(s)${ticket}`, avisar: true };
+  };
+
+  /** Quantos tickets do Arquipélago há na mochila, pelo `state.sync`. Pura. */
+  const ticketsDoArquipelago = (st, id = 'arquipelago_ticket') =>
+    (st?.inventory || []).filter((x) => x && x.itemId === id).reduce((n, x) => n + (Number(x.qty) || 0), 0);
+
   /** Quantas quests da Jornada estão prontas para resgatar. Pura. */
   const questsProntas = (quests) => (quests?.data || []).filter(pronta).length;
 
@@ -140,7 +188,14 @@
         ultima: Number(g?.ultima) || 0,
       };
     }
-    return { diario: l.diario === true, chefe: l.chefe === true, agendas };
+    return {
+      diario: l.diario === true,
+      chefe: l.chefe === true,
+      arquipelago: l.arquipelago === true,
+      // A última situação já avisada (carimbo desta máquina, como o `ultima`): não viaja.
+      arqAvisado: typeof l.arqAvisado === 'string' ? l.arqAvisado.slice(0, 80) : '',
+      agendas,
+    };
   };
 
   /**
@@ -150,7 +205,20 @@
   const LIMITE_DO_RELOGIO = 2 ** 31 - 1;
 
   if (typeof module === 'object' && module)
-    module.exports = { tarefas, periodosProntos, metasProntas, questsProntas, coletaPronta, guildaPronta, INSTALACOES, LINHAS, migrar, LIMITE_DO_RELOGIO };
+    module.exports = {
+      tarefas,
+      periodosProntos,
+      metasProntas,
+      questsProntas,
+      coletaPronta,
+      guildaPronta,
+      lerArquipelago,
+      ticketsDoArquipelago,
+      INSTALACOES,
+      LINHAS,
+      migrar,
+      LIMITE_DO_RELOGIO,
+    };
   if (typeof PPX !== 'object' || !PPX) return;
 
   PPX.modulo({ id: 'eventos', nome: 'Eventos', atalhos: 'configuração pelo menu (Alt+Q)' }, () => {
@@ -170,6 +238,8 @@
     corpo.innerHTML = `
       <label><input type="checkbox" data-c="diario"> Resgatar o presente diário</label>
       <label><input type="checkbox" data-c="chefe"> Entrar na raid do World Boss quando abrir</label>
+      <label><input type="checkbox" data-c="arquipelago"> Avisar quando o Arquipélago Laranja abrir</label>
+      <div class="nota" data-arq></div>
       <div class="nota" style="margin-top:6px"><b>Resgates com horário</b>: uma vez dentro de cada janela,
         nos dias escolhidos. Várias janelas separadas por vírgula.</div>
       ${LINHAS.map(
@@ -206,6 +276,47 @@
               : 'nenhum marcado'
         }`;
       return { diario, chefe };
+    };
+
+    // ------------------------------------------------------------- Arquipélago Laranja (só lê)
+
+    /** O cartão do aviso: fica na tela até a pessoa fechar, porque o painel pode estar minimizado. */
+    const cartao = document.createElement('div');
+    cartao.id = 'lioncode-aviso-arquipelago';
+    cartao.style.cssText =
+      'position:fixed;z-index:2147483001;top:12px;left:50%;transform:translateX(-50%);max-width:420px;display:none;' +
+      'gap:8px;align-items:flex-start;background:#3a2410;color:#ffe2c2;border:1px solid #ff8a00;border-radius:8px;' +
+      'padding:8px 10px;font:12px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)';
+    cartao.innerHTML = '<div style="flex:1"><b>Arquipélago Laranja</b><br><span data-t></span></div><button type="button" title="Fechar" style="border:0;background:none;color:inherit;font-size:16px;cursor:pointer">×</button>';
+    cartao.querySelector('button').addEventListener('click', () => (cartao.style.display = 'none'));
+    document.documentElement.append(cartao);
+
+    let arqLendo = false;
+    const verArquipelago = async (empurrado) => {
+      if (!cfg.arquipelago) return ($('[data-arq]').textContent = '');
+      if (arqLendo) return;
+      arqLendo = true;
+      try {
+        const r = empurrado || (await jogo.chamar('arq.get'));
+        const aberto = r?.inGuild === true && r?.state?.enabled === true && r.state.open === true;
+        // A mochila só se lê com o evento aberto: antes disso o ticket não muda nada.
+        const tickets = aberto ? ticketsDoArquipelago(await jogo.chamar('state.sync'), r.state.rules?.ticket_item_id) : NaN;
+        const v = lerArquipelago(r, tickets);
+        $('[data-arq]').textContent = `Arquipélago: ${v.texto}.`;
+        if (v.avisar && v.chave !== cfg.arqAvisado) {
+          cartao.querySelector('[data-t]').textContent = `${v.texto[0].toUpperCase()}${v.texto.slice(1)}.`;
+          cartao.style.display = 'flex';
+          dizer(`Arquipélago: ${v.texto}.`);
+        }
+        if (v.chave !== cfg.arqAvisado) {
+          cfg.arqAvisado = v.chave;
+          gravar();
+        }
+      } catch (e) {
+        $('[data-arq]').textContent = `Arquipélago: não consegui ler (${e.message}).`;
+      } finally {
+        arqLendo = false;
+      }
     };
 
     // ------------------------------------------------------------- resgates (já com a vez)
@@ -384,6 +495,7 @@
       el.addEventListener('change', () => {
         cfg[el.dataset.c] = el.checked;
         gravar();
+        if (el.dataset.c === 'arquipelago') return void verArquipelago();
         if (el.checked) void rodar({ minuto: true });
       });
     }
@@ -399,14 +511,17 @@
       coletar: () => ({
         diario: cfg.diario,
         chefe: cfg.chefe,
+        arquipelago: cfg.arquipelago,
         agendas: Object.fromEntries(Object.entries(cfg.agendas).map(([id, { ligado, horarios, dias }]) => [id, { ligado, horarios, dias }])),
       }),
       aplicar: (d) => {
         const novo = migrar(d);
         for (const id of Object.keys(novo.agendas)) novo.agendas[id].ultima = cfg.agendas[id].ultima;
+        novo.arqAvisado = cfg.arqAvisado;
         Object.assign(cfg, novo);
         gravar();
         for (const el of corpo.querySelectorAll('[data-c]')) el.checked = cfg[el.dataset.c];
+        void verArquipelago();
         for (const l of LINHAS) {
           const el = linhaEl(l.id);
           el.querySelector('[data-ligado]').checked = cfg.agendas[l.id].ligado;
@@ -425,5 +540,13 @@
       if (cfg.diario || cfg.chefe) void rodar({ minuto: true });
     }, 60000);
     void ler().catch(() => {});
+
+    // O Arquipélago: o servidor empurra `arq.updated` quando algo muda; a leitura de 5 em 5
+    // minutos cobre o que não vier empurrado (a abertura da sexta, por exemplo).
+    jogo.ouvir?.('arq.updated', (dados) => {
+      if (cfg.arquipelago && dados && typeof dados === 'object') void verArquipelago(dados);
+    });
+    setInterval(() => void verArquipelago(), 5 * 60000);
+    setTimeout(() => void verArquipelago(), 5000);
   });
 })();

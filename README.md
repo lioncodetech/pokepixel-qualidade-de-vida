@@ -1,5 +1,13 @@
 # PokePixel — qualidade de vida
 
+## 2.3 — aviso do Arquipélago Laranja
+
+O **Eventos** ganhou a caixa "Avisar quando o Arquipélago Laranja abrir": um cartão no alto da tela
+quando o evento abre e quando a guilda abre a expedição da semana, com as tentativas que sobram e
+os tickets que você tem. Só avisa; entrar e largar continuam no jogo. Medido em 18/12/2026: o
+Arquipélago ainda não foi aberto pelo próprio jogo — não é a guilda que precisa habilitar, como a
+2.2.1 dizia.
+
 ## 2.2.1 — sem a vitrine de pacotes no login
 
 O **Ocultar popups** fecha a janela paga "Pacotes especiais" (Advento de Natal, Apoio Fundador) que
@@ -46,10 +54,11 @@ Shard" do Auto-Helper.
 
 **Ainda por refazer:** Ilhas Lendárias e Expedição. As Ilhas não têm equivalente direto: o mais
 parecido é o Arquipélago Laranja (Nv. 60), e ele é outra coisa. Medido em 18/12/2026 (`arq.get`):
-é uma masmorra cooperativa da guilda, de sexta a domingo, que a guilda precisa habilitar; cada
-corrida de 30 min gasta um ticket e passa por 5 ilhas da semana — coletar, vencer ondas, puxar
+é uma masmorra cooperativa da guilda, de sexta a domingo, que o próprio jogo ainda não abriu ("O
+Arquipélago Laranja ainda não está aberto"); largar a expedição gasta um ticket de quem larga, e
+cada corrida de 30 min passa por 5 ilhas da semana — coletar, vencer ondas, puxar
 alavancas, resolver pistas, guardiões "hard" e a chefe "nightmare". A Expedição não existe mais
-(o Telegram só servia para ela). Enquanto não voltam, o menu (Alt+Q) mostra-as com "sendo refeita para o jogo novo", e elas não arrancam. O
+(o Telegram só servia para ela). Enquanto isso, o **Eventos** avisa quando o Arquipélago abrir. Enquanto não voltam, o menu (Alt+Q) mostra-as com "sendo refeita para o jogo novo", e elas não arrancam. O
 código da 1.41 está em `legado/`, como referência, e não entra no pacote.
 
 **O Auto-Helper do jogo novo** faz sozinho, para todos, poção, reviver, troca do Pokémon desmaiado e
@@ -138,7 +147,14 @@ Cada coisa tem a sua caixa; nada disso gasta:
 - **missões da guilda** (17/12/2026): as que o jogo marca como prontas (10.000 derrotas e 500
   capturas no dia, contribuição, andares de dungeon na semana…), pelo "Resgatar todas" do jogo. Sem
   guilda, não faz nada. Doar e comprar na loja da guilda gastam e ficam de fora; padrão 15:00 e 23:00;
-- **raid do World Boss**: entra quando abre.
+- **raid do World Boss**: entra quando abre;
+- **aviso do Arquipélago Laranja** (18/12/2026): só avisa, não entra. Um cartão laranja aparece no
+  alto da tela, e fica até você fechar, quando o evento abre (sexta a domingo) e quando a guilda abre
+  a expedição da semana. Ele diz as tentativas que sobram e quantos tickets você tem, porque largar
+  a expedição gasta um (a Vendedora e a Loja de Fragmentos vendem). Cada situação avisa uma vez por
+  semana. O painel mostra o estado de agora: "o jogo ainda não abriu o evento", fora dos dias, já na
+  expedição etc. Lê de 5 em 5 minutos, e na hora quando o servidor avisa que algo mudou. Entrar,
+  largar, emprestar Pokémon e a loja do Arquipélago ficam no jogo.
 
 O presente e a raid são conferidos a cada minuto. **Tarefas diárias, semanais, mensais, "Jornada e
 metas", "Fazenda e Mina" e "Missões da guilda"** têm cada uma a sua agenda (17/12/2026): as janelas de horário que você quiser, separadas por
