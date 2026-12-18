@@ -261,6 +261,9 @@
   };
   const RAMPAGE = ['rampage', /^store-hub\.svelte-[\w-]+\.js$/, ['enter', 'forfeit', 'saveTeam', 'loadBox']];
   const CHEFE = ['worldboss', /^guild-hall\.svelte-[\w-]+\.js$/, ['enterRaid', 'leaveRaid', 'goArena']];
+  // O store das janelas do jogo (medido em 18/12/2026, em `game.svelte-…`): `windows` é a lista
+  // das abertas, `closeWindow(id)` é o que o X de cada janela chama, e `trainer` existe depois do login.
+  const JANELAS = ['janelas', /^game\.svelte-[\w-]+\.js$/, ['closeWindow', 'focusWindow', 'mountWindow']];
 
   /** Os avisos que o jogo mostra enquanto `fn` corre — é por eles que um store diz o motivo da recusa. */
   const comAvisos = async (fn) => {
@@ -311,6 +314,19 @@
       if (!opcao || opcao.currency !== 'gold') throw new Error('só se doa em dólar');
       if (opcao.available === false || Number(opcao.usesToday) >= Number(opcao.dailyLimit)) throw new Error('essa doação já acabou hoje');
       return chamarComRitmo(c, 'guild.donate', { optionId: opcao.id });
+    },
+    /**
+     * Fechar a vitrine "Pacotes especiais" (a janela `founder` do jogo), como o X dela faz. Só
+     * fecha essa janela: nada é comprado e nenhuma outra é tocada. `logado` diz se o treinador já
+     * entrou, para quem chama saber quando começou a abertura automática do login.
+     */
+    async 'janela.fecharPacotes'() {
+      const ui = await obterStore(...JANELAS);
+      if (!ui) return { logado: false, fechou: false };
+      const logado = Boolean(ui.trainer);
+      if (!(ui.windows || []).includes('founder')) return { logado, fechou: false };
+      ui.closeWindow('founder');
+      return { logado, fechou: true };
     },
     async 'cacada.estado'() {
       const h = await obterCacada();

@@ -1,5 +1,12 @@
 # PokePixel — qualidade de vida
 
+## 2.2.1 — sem a vitrine de pacotes no login
+
+O **Ocultar popups** fecha a janela paga "Pacotes especiais" (Advento de Natal, Apoio Fundador) que
+o jogo abre sozinho logo depois do login, como o X dela fecha; aberta depois pelo banner, ela fica.
+O README registra o que o Arquipélago Laranja é no jogo novo, e por que as Ilhas Lendárias ainda não
+voltaram.
+
 ## 2.2 — tarefas e guilda
 
 Nova ferramenta **Tarefas**: faz, nos horários que você escolher, as tarefas diárias, semanais e
@@ -37,9 +44,12 @@ corre numa fila de tarefas do servidor. Refazer isso por fora seria duplicar o j
 apagar ou gastar errado, então não volta. A extração genética é a opção "Transformar capturas em
 Shard" do Auto-Helper.
 
-**Ainda por refazer:** Ilhas Lendárias (o mais parecido é o Arquipélago Laranja, do Nv. 60),
-e Expedição (não existe mais; o Telegram só servia para ela). Enquanto
-não voltam, o menu (Alt+Q) mostra-as com "sendo refeita para o jogo novo", e elas não arrancam. O
+**Ainda por refazer:** Ilhas Lendárias e Expedição. As Ilhas não têm equivalente direto: o mais
+parecido é o Arquipélago Laranja (Nv. 60), e ele é outra coisa. Medido em 18/12/2026 (`arq.get`):
+é uma masmorra cooperativa da guilda, de sexta a domingo, que a guilda precisa habilitar; cada
+corrida de 30 min gasta um ticket e passa por 5 ilhas da semana — coletar, vencer ondas, puxar
+alavancas, resolver pistas, guardiões "hard" e a chefe "nightmare". A Expedição não existe mais
+(o Telegram só servia para ela). Enquanto não voltam, o menu (Alt+Q) mostra-as com "sendo refeita para o jogo novo", e elas não arrancam. O
 código da 1.41 está em `legado/`, como referência, e não entra no pacote.
 
 **O Auto-Helper do jogo novo** faz sozinho, para todos, poção, reviver, troca do Pokémon desmaiado e
@@ -216,6 +226,11 @@ a forma que o jogo grava; nada mais do armazenamento do jogo é lido ou levado.
 
 Alt+B esconde os cartões que aparecem ao passar o mouse; Alt+N mostra de novo.
 
+Com a ferramenta ligada no menu, ela também fecha a vitrine paga **Pacotes especiais** (Apoio
+Fundador, Advento de Natal…) que o jogo abre sozinho logo depois do login — como o X dela fecha, sem
+comprar nada e sem depender do Alt+B. Só essa abertura automática: a janela que aparece no primeiro
+minuto depois que o treinador entra. Aberta de propósito depois, pelo banner, ela fica.
+
 ### Caçadas
 
 Atalhos para lugares de caçada. Procure pela espécie, pelo nível ou pelo nome do mapa, escolha um
@@ -336,7 +351,7 @@ zoom no mapa atrás dele); fora deles, a roda continua sendo do jogo.
 
 | ferramenta | o que faz | atalhos |
 | --- | --- | --- |
-| Ocultar popups | esconde os popups que aparecem ao passar o mouse | Alt+B esconde · Alt+N mostra |
+| Ocultar popups | esconde os popups que aparecem ao passar o mouse e fecha a vitrine de pacotes do login | Alt+B esconde · Alt+N mostra |
 | Sem gráfico | desliga o desenho do mapa e congela a caçada; o jogo continua rodando | Alt+G desliga · Alt+H liga |
 | Senha | guarda usuário e senha e os cola no login | botões na tela de login |
 | Loja rápida | compra pokébolas, poções e revives sem abrir a loja, e compra sozinha por agenda até o "ter" ± margem | Alt+C esconde · Alt+V mostra |

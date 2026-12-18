@@ -686,3 +686,17 @@ test('Senha: só aparece na tela de login, nunca em trocar senha nem em excluir 
   assert.equal(senha.ehLogin([C('password', 'new-password'), C('email', 'email')]), false, 'cadastro');
   assert.match(ler('senha.js'), /if \(!form\) return false;/, 'sem formulário, fica de fora');
 });
+
+test('Ocultar popups: fecha só a vitrine de pacotes do login, pelo X do jogo', () => {
+  const popups = carregar('ocultar-popups.js');
+  assert.equal(popups.JANELA_DO_LOGIN, 60000);
+  assert.equal(popups.aindaNoLogin(0, 1000), false, 'antes do login não conta');
+  assert.equal(popups.aindaNoLogin(1000, 1000 + 59000), true);
+  assert.equal(popups.aindaNoLogin(1000, 1000 + 61000), false, 'depois do primeiro minuto, a janela aberta de propósito fica');
+  const ponte = ler('jogo-main.js');
+  const acao = ponte.slice(ponte.indexOf("async 'janela.fecharPacotes'"), ponte.indexOf("async 'cacada.estado'"));
+  assert.match(acao, /closeWindow\('founder'\)/);
+  assert.doesNotMatch(acao, /buy|checkout|purchase|focusWindow|mountWindow|\.call\(/i, 'só fecha: não compra nem abre');
+  assert.equal((acao.match(/closeWindow\(/g) || []).length, 1, 'uma janela só');
+  assert.match(ler('ocultar-popups.js'), /'janela\.fecharPacotes'/);
+});

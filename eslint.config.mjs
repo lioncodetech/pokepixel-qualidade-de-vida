@@ -69,6 +69,12 @@ export default [
         // deixar acontecer.
         Option: 'readonly',
         structuredClone: 'readonly',
+        // A ponte acha os módulos do jogo pela lista de recursos já baixados (`jogo-main.js`).
+        performance: 'readonly',
+        // A chave de idempotência (`crypto.randomUUID`) e as confirmações antes de apagar ou vender.
+        crypto: 'readonly',
+        confirm: 'readonly',
+        prompt: 'readonly',
         // O `module.exports` que `times.js` usa para o teste de mesa; no navegador nao existe.
         module: 'readonly',
         // O nucleo do pacote, criado por `nucleo.js` e usado por cada ferramenta.
