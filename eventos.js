@@ -33,6 +33,15 @@
 //     Medido em 17/12/2026: 71× Grão Dourado, e a fazenda ficou com 0 guardado.
 //   profession.facility.collect_special { facility, request_id } → o mesmo, para os achados raros.
 //
+//   guild.get {} → { guild, missions[], shop[], donations[], myPoints, role, … }   (sem "data")
+//     guild é null para quem não está em guilda. Cada missão: { id, kind, target, progress, points,
+//     exp, reset: 'daily' | 'weekly', requiredLevel, claimed, canClaim } — medido em 17/12/2026 na
+//     PokeCartel (nível 2): 3 diárias (10.000 derrotas, 500 capturas, 500 de contribuição) e 2
+//     semanais (50 andares de dungeon, 5.000 de contribuição).
+//   guild.claimAll {} → …   o "Resgatar todas" da aba de missões. Medido: resgatou as 2 prontas, +1.700 pts.
+//   guild.donate { optionId } GASTA (dólares ou diamantes) e guild.buy gasta pontos da guilda:
+//     ficam fora da ponte.
+//
 // Nada aqui gasta nem destrói: resgatar é de graça, e a raid não cobra entrada. FAZER as tarefas
 // (ginásio, despertar, shards, EV…) fica de fora de propósito — cada uma gasta ou destrói alguma
 // coisa, e o dono decidiu, em 17/12/2026, só resgatar por enquanto.
@@ -83,6 +92,13 @@
     ['mine', 'Mina'],
   ];
 
+  /** Quantas missões da guilda estão prontas (o jogo diz `canClaim`); zero sem guilda. Pura. */
+  const guildaPronta = (resposta) => {
+    const d = resposta?.data || resposta || {};
+    if (!d.guild) return 0;
+    return (Array.isArray(d.missions) ? d.missions : []).filter((m) => m && m.canClaim === true && m.claimed !== true).length;
+  };
+
   /** Quantas quests da Jornada estão prontas para resgatar. Pura. */
   const questsProntas = (quests) => (quests?.data || []).filter(pronta).length;
 
@@ -102,6 +118,8 @@
     { id: 'extras', nome: 'Jornada e metas de espécie', horarios: '10:00-10:10, 23:00-23:10', dias: '' },
     // A Fazenda e a Mina guardam até 12 horas de produção (nível 1): de 12 em 12 horas, nada se perde.
     { id: 'coleta', nome: 'Fazenda e Mina (pegar tudo)', horarios: '09:00-09:10, 21:00-21:10', dias: '' },
+    // As missões da guilda contam derrotas e capturas do dia: perto do fim do dia já estão cheias.
+    { id: 'guilda', nome: 'Missões da guilda', horarios: '15:00-15:10, 23:00-23:10', dias: '' },
   ];
 
   /**
@@ -114,7 +132,7 @@
     for (const linha of LINHAS) {
       const g = l.agendas?.[linha.id];
       const antes =
-        linha.id === 'coleta' ? false : linha.id === 'extras' ? l.missoes === true || l.metas === true : l.tarefas === true;
+        linha.id === 'coleta' || linha.id === 'guilda' ? false : linha.id === 'extras' ? l.missoes === true || l.metas === true : l.tarefas === true;
       agendas[linha.id] = {
         ligado: g ? g.ligado === true : antes,
         horarios: typeof g?.horarios === 'string' ? g.horarios.slice(0, 200) : linha.horarios,
@@ -132,7 +150,7 @@
   const LIMITE_DO_RELOGIO = 2 ** 31 - 1;
 
   if (typeof module === 'object' && module)
-    module.exports = { tarefas, periodosProntos, metasProntas, questsProntas, coletaPronta, INSTALACOES, LINHAS, migrar, LIMITE_DO_RELOGIO };
+    module.exports = { tarefas, periodosProntos, metasProntas, questsProntas, coletaPronta, guildaPronta, INSTALACOES, LINHAS, migrar, LIMITE_DO_RELOGIO };
   if (typeof PPX !== 'object' || !PPX) return;
 
   PPX.modulo({ id: 'eventos', nome: 'Eventos', atalhos: 'configuração pelo menu (Alt+Q)' }, () => {
@@ -231,8 +249,27 @@
       }
     };
 
+    /** As missões da guilda prontas, pelo "Resgatar todas" do jogo. Sem guilda, não faz nada. */
+    const resgatarGuilda = async (feito) => {
+      const antes = await jogo.chamar('guild.get');
+      const prontas = guildaPronta(antes);
+      if (!prontas) return;
+      await jogo.chamar('guild.claimAll');
+      // Quem diz o que saiu é a guilda lida de novo: as missões que deixaram de estar prontas.
+      const depois = await jogo.chamar('guild.get');
+      const ficou = new Set(((depois?.data || depois)?.missions || []).filter((m) => m.claimed === true).map((m) => m.id));
+      const saiu = ((antes?.data || antes)?.missions || []).filter((m) => m.canClaim === true && m.claimed !== true && ficou.has(m.id));
+      if (saiu.length) feito.push(`${saiu.length} missão(ões) da guilda (+${saiu.reduce((n, m) => n + (Number(m.points) || 0), 0)} pts)`);
+    };
+
     const resgatar = (id, feito) =>
-      id === 'coleta' ? coletar(feito) : id === 'extras' ? resgatarExtras(feito) : resgatarTarefas(id, feito);
+      id === 'coleta'
+        ? coletar(feito)
+        : id === 'guilda'
+          ? resgatarGuilda(feito)
+          : id === 'extras'
+            ? resgatarExtras(feito)
+            : resgatarTarefas(id, feito);
 
     /** Faz as `ids` pedidas, uma vez, com a vez. `minuto` são o presente e a raid, de minuto em minuto. */
     const rodar = async ({ ids = [], minuto = false, avisarVazio = false } = {}) => {

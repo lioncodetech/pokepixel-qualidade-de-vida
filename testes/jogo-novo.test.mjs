@@ -23,6 +23,7 @@ const venda = carregar('venda-rapida.js');
 const gym = carregar('gym.js');
 const rampage = carregar('rampage.js');
 const eventos = carregar('eventos.js');
+const tarefas = carregar('tarefas.js');
 const cassino = carregar('cassino.js');
 const raridades = carregar('raridades.js');
 const layout = carregar('layout-padrao.js');
@@ -144,7 +145,7 @@ test('as refeitas estão no manifest, no menu e fora da lista de espera', () => 
   const manifest = JSON.parse(ler('manifest.json'));
   const todos = manifest.content_scripts.flatMap((b) => b.js);
   const nucleo = ler('nucleo.js');
-  for (const [id, arquivo] of [['times', 'times.js'], ['cacadas', 'cacadas.js'], ['escada', 'escada.js'], ['loja-rapida', 'loja-rapida.js'], ['venda-rapida', 'venda-rapida.js'], ['gym', 'gym.js'], ['rampage', 'rampage.js'], ['eventos', 'eventos.js'], ['cassino', 'cassino.js'], ['ocultar-popups', 'ocultar-popups.js'], ['raridades', 'raridades.js'], ['layout-padrao', 'layout-padrao.js'], ['arena', 'arena.js'], ['senha', 'senha.js']]) {
+  for (const [id, arquivo] of [['times', 'times.js'], ['cacadas', 'cacadas.js'], ['escada', 'escada.js'], ['loja-rapida', 'loja-rapida.js'], ['venda-rapida', 'venda-rapida.js'], ['gym', 'gym.js'], ['rampage', 'rampage.js'], ['eventos', 'eventos.js'], ['tarefas', 'tarefas.js'], ['cassino', 'cassino.js'], ['ocultar-popups', 'ocultar-popups.js'], ['raridades', 'raridades.js'], ['layout-padrao', 'layout-padrao.js'], ['arena', 'arena.js'], ['senha', 'senha.js']]) {
     assert.ok(todos.includes(arquivo), `${arquivo} no manifest`);
     assert.ok(todos.indexOf('painel.js') < todos.indexOf(arquivo), 'o painel carrega antes');
     assert.ok(todos.indexOf('lugares.js') < todos.indexOf(arquivo), 'os lugares carregam antes');
@@ -399,7 +400,7 @@ test('Eventos: cada resgate tem a sua agenda, e os padrões caem antes de cada v
   const caixa = { exports: {} };
   new Function('module', ler('agenda.js'))(caixa);
   const agenda = caixa.exports;
-  assert.deepEqual(eventos.LINHAS.map((l) => l.id), ['daily', 'weekly', 'monthly', 'extras', 'coleta']);
+  assert.deepEqual(eventos.LINHAS.map((l) => l.id), ['daily', 'weekly', 'monthly', 'extras', 'coleta', 'guilda']);
   for (const l of eventos.LINHAS)
     assert.ok(agenda.valida({ modo: 'horarios', horarios: l.horarios, dias: l.dias }), `${l.nome}: o padrão não vale`);
   // Quinta, 17/12/2026, 11:00: a diária cai às 15h de hoje, a semanal no domingo 23h, a mensal no
@@ -420,7 +421,7 @@ test('Eventos: cada resgate tem a sua agenda, e os padrões caem antes de cada v
 test('Eventos: quem vinha de dez em dez minutos chega com as mesmas coisas ligadas', () => {
   const de = eventos.migrar({ diario: true, tarefas: true, missoes: false, metas: true, chefe: false, ultimasRecompensas: 5 });
   assert.equal(de.diario, true);
-  assert.deepEqual(Object.fromEntries(Object.entries(de.agendas).map(([k, v]) => [k, v.ligado])), { daily: true, weekly: true, monthly: true, extras: true, coleta: false });
+  assert.deepEqual(Object.fromEntries(Object.entries(de.agendas).map(([k, v]) => [k, v.ligado])), { daily: true, weekly: true, monthly: true, extras: true, coleta: false, guilda: false });
   assert.equal(de.agendas.daily.horarios, '10:00-10:10, 15:00-15:10, 23:00-23:10');
   assert.equal(eventos.migrar({}).agendas.daily.ligado, false, 'novo começa desligado');
   assert.equal(eventos.migrar(null).agendas.weekly.dias, 'dom');
@@ -440,6 +441,29 @@ test('Eventos: a Fazenda e a Mina só são coletadas quando há o que pegar', ()
   assert.deepEqual(eventos.INSTALACOES.map(([id]) => id), ['farm', 'mine']);
 });
 
+test('Eventos: as missões da guilda só são resgatadas quando o jogo diz que podem', () => {
+  // A forma lida em 17/12/2026 na PokeCartel, encurtada: duas diárias cheias, o resto a meio.
+  const lida = {
+    data: {
+      guild: { name: 'PokeCartel', level: 2 },
+      missions: [
+        { id: 'daily-kills-10000', progress: 10000, target: 10000, points: 1200, claimed: false, canClaim: true },
+        { id: 'daily-captures-500', progress: 500, target: 500, points: 500, claimed: false, canClaim: true },
+        { id: 'daily-contribution-500', progress: 0, target: 500, points: 250, claimed: false, canClaim: false },
+        { id: 'weekly-dungeon-50', progress: 0, target: 50, points: 2000, claimed: false, canClaim: false },
+        { id: 'velha', progress: 1, target: 1, points: 9, claimed: true, canClaim: true },
+      ],
+    },
+  };
+  assert.equal(eventos.guildaPronta(lida), 2);
+  assert.equal(eventos.guildaPronta({ data: { guild: null, missions: lida.data.missions } }), 0, 'sem guilda, nada');
+  assert.equal(eventos.guildaPronta(null), 0);
+  assert.equal(eventos.guildaPronta({ data: { guild: {}, missions: 'lixo' } }), 0);
+  // Doar e comprar na loja da guilda gastam: ficam fora da ponte.
+  const ponte = ler('jogo-main.js');
+  for (const gasta of ['donate', 'buy', 'create', 'apply']) assert.doesNotMatch(ponte, new RegExp(`^\\s*'guild\\.${gasta}',$`, 'm'), `guild.${gasta} não entra na lista`);
+});
+
 test('Eventos e Loja: espera de mais de ~24,8 dias dorme em pedaços em vez de disparar já', () => {
   assert.equal(eventos.LIMITE_DO_RELOGIO, 2 ** 31 - 1);
   assert.match(ler('eventos.js'), /setTimeout\(\(\) => \(ms > LIMITE_DO_RELOGIO \? agendar\(id\) : void disparar\(id\)\), Math\.min\(ms, LIMITE_DO_RELOGIO\)\)/);
@@ -452,7 +476,7 @@ test('Eventos: resgatar não gasta — a ponte não deixa fazer as tarefas por a
   for (const c of chamadas)
     assert.match(
       c,
-      /^(daily\.(status|claim)|dailyTasks\.(list|claimAll)|quests\.(list|claimAll)|goals\.(list|claimAll)|worldboss\.(state|entrar)|profession\.facility\.(view|collect|collect_special))$/,
+      /^(daily\.(status|claim)|dailyTasks\.(list|claimAll)|quests\.(list|claimAll)|goals\.(list|claimAll)|guild\.(get|claimAll)|worldboss\.(state|entrar)|profession\.facility\.(view|collect|collect_special))$/,
       `${c} não é leitura nem resgate`,
     );
   // Da Fazenda e da Mina só se vê e se pega: melhorar, evoluir, trocar de trabalhador e acelerar
@@ -461,6 +485,136 @@ test('Eventos: resgatar não gasta — a ponte não deixa fazer as tarefas por a
   for (const gasta of ['upgrade', 'evolve', 'switch', 'boost']) assert.ok(!ponte.includes(`'profession.facility.${gasta}'`), `${gasta} gasta`);
   assert.match(fonte, /'profession\.facility\.collect', \{ qty: 0, facility, \.\.\.pedido\(\) \}/, 'qty 0 é o pegar tudo do jogo');
   assert.match(fonte, /dailyTasks\.claimAll', \{ period, weekly: period === 'weekly' \}/, 'o mesmo pedido do botão do jogo');
+});
+
+// ------------------------------------------------------------------ Tarefas (17/12/2026)
+
+const tarefa = (kind, progress, target, extra = {}) => ({ kind, progress, target, completed: progress >= target, claimed: false, ...extra });
+
+test('Tarefas: falta o que a tarefa mais atrasada pede, entre diária, semanal e mensal', () => {
+  const lista = {
+    enabled: true,
+    tasks: [tarefa('craft_item', 1, 5), tarefa('shard_sacrifice', 5, 5)],
+    weekly: { tasks: [tarefa('craft_item', 1, 30), tarefa('safari_run', 0, 3)] },
+    monthly: { tasks: [tarefa('craft_item', 0, 10, { claimed: true })] },
+  };
+  assert.equal(tarefas.faltando(lista, 'craft_item'), 29, 'a semanal pede mais que a diária');
+  assert.equal(tarefas.faltando(lista, 'shard_sacrifice'), 0, 'feita não pede nada');
+  assert.equal(tarefas.faltando(lista, 'safari_run'), 3);
+  assert.equal(tarefas.faltando({ ...lista, enabled: false }, 'craft_item'), 0);
+  assert.equal(tarefas.faltando(null, 'craft_item'), 0);
+});
+
+test('Tarefas: a Forja só usa Fragmentos, nunca dólar, e respeita o que se guarda', () => {
+  // A receita lida em 17/12/2026, encurtada.
+  const receita = { id: 'forjar_stone_elemental', unlocked: true, craftable: true, max_times: 79, inputs: [{ item_id: 'prof_stone_fragment', qty: 10, owned: 793 }] };
+  assert.equal(tarefas.forjasPossiveis({ falta: 29, receita }), 29);
+  assert.equal(tarefas.forjasPossiveis({ falta: 29, receita, guardar: 600 }), 19, '193 acima do guardado dão 19');
+  assert.equal(tarefas.forjasPossiveis({ falta: 5, receita: { ...receita, gold_cost: 5000 } }), 0, 'receita que cobra dólar não entra');
+  assert.equal(tarefas.forjasPossiveis({ falta: 5, receita: { ...receita, inputs: [...receita.inputs, { item_id: 'prof_gem', qty: 1, owned: 9 }] } }), 0, 'só Fragmento');
+  assert.equal(tarefas.forjasPossiveis({ falta: 5, receita: { ...receita, unlocked: false } }), 0);
+  assert.equal(tarefas.forjasPossiveis({ falta: 500, receita: { ...receita, max_times: 400, inputs: [{ item_id: 'prof_stone_fragment', qty: 10, owned: 99999 }] } }), 100, 'teto do jogo');
+  // Falha gasta e não conta (medido: ~63 tentativas, 633 Fragmentos, 17 acertos): teto por rodada.
+  assert.equal(tarefas.forjasPossiveis({ falta: 29, receita, teto: 10 }), 10);
+  assert.equal(tarefas.forjasPossiveis({ falta: 29, receita, teto: 0 }), 0, 'zero desliga');
+  assert.equal(tarefas.migrar({}).forjasPorRodada, 10);
+  assert.equal(tarefas.migrar({ forjasPorRodada: 0 }).forjasPorRodada, 0);
+  assert.equal(tarefas.migrar({ forjasPorRodada: 999 }).forjasPorRodada, 100);
+  assert.equal(tarefas.migrar({ forjasPorRodada: 'x' }).forjasPorRodada, 10);
+  const fonte = ler('tarefas.js');
+  assert.match(fonte, /teto: cfg\.forjasPorRodada - tentativas/);
+  assert.match(fonte, /\?\.shards, 1\)/, 'um giro por pedido: a tarefa conta pedidos');
+});
+
+test('Tarefas: só comum repetido vira Shard, e o melhor de cada espécie fica', () => {
+  const c = (id, speciesId, qualityMult, extra = {}) => ({ id, speciesId, qualityMult, quality: 'comum', ...extra });
+  const todos = [
+    c('p1', 'pidgey', 1.2),
+    c('p2', 'pidgey', 1.3),
+    c('p3', 'pidgey', 1.25),
+    c('p4', 'pidgey', 1.21, { shiny: true }),
+    c('p5', 'pidgey', 1.22, { locked: true }),
+    c('r1', 'rattata', 1.2),
+    c('r2', 'rattata', 1.24, { quality: 'raro' }),
+    c('e1', 'ekans', 1.1, { quality: 'epico' }),
+    c('e2', 'ekans', 1.2),
+    c('s1', 'charmander', 1.2, { origin: 'starter_gift' }),
+    c('s2', 'charmander', 1.21),
+    c('t1', 'caterpie', 1.2),
+    c('t2', 'caterpie', 1.3),
+    c('u1', 'unico', 1.0),
+  ];
+  const ids = (l) => l.map((x) => x.id);
+  assert.deepEqual(ids(tarefas.escolherSacrificio(todos, new Set(['t1']), 10)), ['p1', 'r1', 'p3']);
+  assert.deepEqual(ids(tarefas.escolherSacrificio(todos, new Set(), 2)), ['p1', 'r1'], 'os piores primeiro');
+  assert.deepEqual(tarefas.escolherSacrificio(todos, new Set(), 0), []);
+  assert.equal(tarefas.escolherSacrificio(Array.from({ length: 40 }, (_, i) => c(`x${i}`, 'x', 1 + i / 100)), new Set(), 99).length, tarefas.TETO_SACRIFICIO, 'nunca mais que o teto');
+  for (const [nome, extra] of [['shiny', { shiny: true }], ['travado', { locked: true }], ['inicial', { starter: true }], ['não é comum', { quality: 'raro' }]])
+    assert.equal(tarefas.motivoParaFicar(c('z', 'z', 1, extra)), nome);
+  assert.equal(tarefas.motivoParaFicar(c('z', 'ditto', 1)), 'Ditto');
+  assert.equal(tarefas.motivoParaFicar(c('z', 'z', 1, { migrationLockUntil: 2e12 }), new Set(), 1e12), 'trazido da conta antiga');
+});
+
+test('Tarefas: o giro gira o Shard mais baixo (o alto perto do teto o jogo recusa)', () => {
+  assert.deepEqual(tarefas.planoDeGiro([{ cents: 120, qty: 3 }, { cents: 123, qty: 1 }], 2), { target_cents: 120, food_cents: 120, count: 2 });
+  assert.deepEqual(tarefas.planoDeGiro([{ cents: 120, qty: 4 }, { cents: 127, qty: 2 }], 1), { target_cents: 120, food_cents: 120, count: 1 }, '127+120 o jogo recusou');
+  assert.deepEqual(tarefas.planoDeGiro([{ cents: 120, qty: 1 }, { cents: 123, qty: 1 }, { cents: 127, qty: 1 }], 1), { target_cents: 123, food_cents: 120, count: 1 }, 'sem par, o segundo mais baixo come o primeiro');
+  assert.deepEqual(tarefas.planoDeGiro([{ cents: 120, qty: 5 }], 3), { target_cents: 120, food_cents: 120, count: 3 }, 'um come os outros');
+  assert.deepEqual(tarefas.planoDeGiro([{ cents: 120, qty: 2 }], 3), { target_cents: 120, food_cents: 120, count: 1 });
+  assert.equal(tarefas.planoDeGiro([{ cents: 120, qty: 1 }], 3), null, 'um Shard só não gira');
+  assert.equal(tarefas.planoDeGiro([], 3), null);
+  assert.equal(tarefas.planoDeGiro([{ cents: 120, qty: 5 }], 0), null);
+});
+
+test('Tarefas: doação só em dólar, só com missão aberta e nunca abaixo da reserva', () => {
+  const guilda = {
+    guild: { name: 'PokeCartel' },
+    missions: [
+      { kind: 'contribution', progress: 0, target: 500, claimed: false, canClaim: false },
+      { kind: 'contribution', progress: 100, target: 5000, claimed: false, canClaim: false },
+      { kind: 'kill_count', progress: 0, target: 10000, claimed: false, canClaim: false },
+    ],
+    donations: [
+      { id: 'gold-small', currency: 'gold', amount: 25000, dailyLimit: 5, usesToday: 0, available: true },
+      { id: 'gold-large', currency: 'gold', amount: 250000, dailyLimit: 3, usesToday: 3, available: true },
+      { id: 'diamond-small', currency: 'diamonds', amount: 5, dailyLimit: 3, usesToday: 0, available: true },
+    ],
+  };
+  assert.equal(tarefas.contribuicaoFaltando(guilda), 4900);
+  assert.equal(tarefas.contribuicaoFaltando({ ...guilda, guild: null }), 0, 'sem guilda');
+  assert.equal(tarefas.doacaoPossivel({ guilda, ouro: 125000, reserva: 100000, opcaoId: 'gold-small' })?.id, 'gold-small');
+  assert.equal(tarefas.doacaoPossivel({ guilda, ouro: 124999, reserva: 100000, opcaoId: 'gold-small' }), null, 'desceria da reserva');
+  assert.equal(tarefas.doacaoPossivel({ guilda, ouro: 1e9, reserva: 0, opcaoId: 'gold-small' }), null, 'sem reserva, não doa');
+  assert.equal(tarefas.doacaoPossivel({ guilda, ouro: 1e9, reserva: 1, opcaoId: 'gold-large' }), null, 'esgotada hoje');
+  assert.equal(tarefas.doacaoPossivel({ guilda, ouro: 1e9, reserva: 1, opcaoId: 'diamond-small' }), null, 'diamante nunca');
+  assert.equal(tarefas.migrar({ doacao: 'diamond-small' }).doacao, 'gold-small', 'a escolha guardada também não aceita diamante');
+  // A ponte só doa pela ação que confere a moeda na lista do jogo.
+  const ponte = ler('jogo-main.js');
+  assert.doesNotMatch(ponte, /^\s*'guild\.donate',$/m, 'guild.donate cru fica fora da lista');
+  assert.match(ponte, /if \(!opcao \|\| opcao\.currency !== 'gold'\) throw/);
+});
+
+test('Tarefas: Safari só com ticket e corrida a fazer', () => {
+  const ov = { data: { tickets: 1, regions: [{ id: 'kanto', open: true }, { id: 'johto', open: false }] } };
+  assert.equal(tarefas.regiaoDoSafari(ov, 3), 'kanto');
+  assert.equal(tarefas.regiaoDoSafari({ data: { ...ov.data, tickets: 0 } }, 3), '');
+  assert.equal(tarefas.regiaoDoSafari(ov, 0), '');
+});
+
+test('Tarefas: começa com a agenda desligada e a doação desligada, e importar não liga', () => {
+  const novo = tarefas.migrar(null);
+  assert.equal(novo.agenda.ligado, false);
+  assert.equal(novo.partes.doar, false);
+  assert.equal(novo.reserva, 100000);
+  assert.equal(tarefas.migrar({ reserva: -5 }).reserva, 100000);
+  const fonte = ler('tarefas.js');
+  assert.match(fonte, /novo\.agenda\.ligado = false;/);
+  assert.match(fonte, /setTimeout\(\(\) => \(ms > LIMITE_DO_RELOGIO \? agendar\(\) : void disparar\(\)\), Math\.min\(ms, LIMITE_DO_RELOGIO\)\)/);
+  assert.match(fonte, /esperarAVez\(MINHA_VEZ, dizer\)/, 'entra na fila');
+  // Só estas chamadas: nada de mercado, PvP, diamante ou loja.
+  const chamadas = [...fonte.matchAll(/jogo\.chamar\('([\w.]+)'/g)].map((m) => m[1]);
+  for (const ch of chamadas)
+    assert.match(ch, /^(dailyTasks\.list|profession\.craft\.(list|make)|team\.slots|state\.sync|pc\.box|awakening\.(sacrifice|preview|shardSpin|refineStatus)|safari\.(overview|solo)|guild\.(get|doarDolares))$/, ch);
 });
 
 test('Cassino: lotes do jogo, nunca além do saldo', () => {

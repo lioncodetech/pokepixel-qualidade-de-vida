@@ -286,6 +286,7 @@
     { id: 'arena', nome: 'Arena de Defesa', atalhos: 'Alt+M esconde · Alt+Shift+M mostra' },
     { id: 'rampage', nome: 'Rampage', atalhos: 'configuração pelo menu (Alt+Q)' },
     { id: 'eventos', nome: 'Eventos', atalhos: 'configuração pelo menu (Alt+Q)' },
+    { id: 'tarefas', nome: 'Tarefas', atalhos: 'configuração pelo menu (Alt+Q)' },
     { id: 'ilhas', nome: 'Ilhas Lendárias', atalhos: 'configuração pelo menu (Alt+Q)' },
     { id: 'genetica', nome: 'Genética', atalhos: 'configuração pelo menu (Alt+Q)' },
     { id: 'expedicao', nome: 'Expedição', atalhos: 'configuração pelo menu (Alt+Q)' },
@@ -301,7 +302,7 @@
    * as que ainda não foram refeitas **não arrancam**, e o menu diz porquê em vez de as esconder.
    * Cada uma entra nesta lista no dia em que for refeita e medida no jogo novo.
    */
-  const NO_JOGO_NOVO = new Set(['times', 'cacadas', 'escada', 'loja-rapida', 'venda-rapida', 'gym', 'rampage', 'eventos', 'cassino', 'ocultar-popups', 'raridades', 'sem-grafico', 'layout-padrao', 'arena', 'senha']);
+  const NO_JOGO_NOVO = new Set(['times', 'cacadas', 'escada', 'loja-rapida', 'venda-rapida', 'gym', 'rampage', 'eventos', 'tarefas', 'cassino', 'ocultar-popups', 'raridades', 'sem-grafico', 'layout-padrao', 'arena', 'senha']);
   const modulos = CATALOGO.map((f) => ({
     ...f,
     legado: !NO_JOGO_NOVO.has(f.id),

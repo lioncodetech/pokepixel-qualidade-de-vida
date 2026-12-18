@@ -117,6 +117,7 @@ const NA_FILA = [
   'arena.js',
   'rampage.js',
   'eventos.js',
+  'tarefas.js',
   'ilhas.js',
   'genetica.js',
   'expedicao.js',

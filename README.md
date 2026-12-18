@@ -1,5 +1,13 @@
 # PokePixel — qualidade de vida
 
+## 2.2 — tarefas e guilda
+
+Nova ferramenta **Tarefas**: faz, nos horários que você escolher, as tarefas diárias, semanais e
+mensais que não pedem equipe — forja de Stone com Fragmentos (até 10 tentativas por rodada), sacrifício
+de comuns repetidos (sempre guardando o melhor de cada espécie, nunca a equipe), giros de Despertar
+nos Shards, corrida no Safari com ticket e, se você ligar, doação em dólar à guilda acima de uma
+reserva. Os Eventos ganharam a linha **Missões da guilda**, que resgata as missões prontas.
+
 ## 2.1 — compras e resgates com horário
 
 A Loja rápida volta a comprar sozinha, como na 1.41: um "ter" por item com margem de ± %, reserva
@@ -15,7 +23,7 @@ outra tela e outra forma de falar com o servidor. Nada do que a 1.41 usava ficou
 recomeçou do zero: os times e os atalhos guardados na 1.41 apontam para Pokémon e caçadas que não
 existem na conta nova. Por isso a 2.0 é uma reescrita, ferramenta a ferramenta.
 
-**Já refeitas para o jogo novo:** Times, Caçadas, Escada de caçadas, Loja rápida, Venda rápida, Ginásio do dia, Rampage, Eventos, Cassino, Ocultar popups, Raridades, Sem gráfico, Layout padrão, Arena de Defesa e Senha.
+**Já refeitas para o jogo novo:** Times, Caçadas, Escada de caçadas, Loja rápida, Venda rápida, Ginásio do dia, Rampage, Eventos, Tarefas, Cassino, Ocultar popups, Raridades, Sem gráfico, Layout padrão, Arena de Defesa e Senha.
 
 **Ainda não vistas rodando de verdade no jogo novo:** a luta do Ginásio, o ataque da Arena, a
 entrada na Rampage e no World Boss, a venda de Pokémon e o "Colar login" da Senha. A conta usada
@@ -117,10 +125,13 @@ Cada coisa tem a sua caixa; nada disso gasta:
 - **Fazenda e Mina** (17/12/2026): o "pegar tudo" de cada uma — o mesmo pedido do botão do jogo — e,
   se houver, os achados raros. Elas guardam até 12 horas de produção, então o padrão é 09:00 e 21:00;
   só pega, nunca melhora, evolui, troca de trabalhador nem acelera (isso gasta);
+- **missões da guilda** (17/12/2026): as que o jogo marca como prontas (10.000 derrotas e 500
+  capturas no dia, contribuição, andares de dungeon na semana…), pelo "Resgatar todas" do jogo. Sem
+  guilda, não faz nada. Doar e comprar na loja da guilda gastam e ficam de fora; padrão 15:00 e 23:00;
 - **raid do World Boss**: entra quando abre.
 
 O presente e a raid são conferidos a cada minuto. **Tarefas diárias, semanais, mensais, "Jornada e
-metas" e "Fazenda e Mina"** têm cada uma a sua agenda (17/12/2026): as janelas de horário que você quiser, separadas por
+metas", "Fazenda e Mina" e "Missões da guilda"** têm cada uma a sua agenda (17/12/2026): as janelas de horário que você quiser, separadas por
 vírgula — `10:00-10:10, 15:00-15:10, 23:00-23:10` — e os dias, pelo mesmo calendário da Loja e da
 Venda: todo dia, dias da semana (`dom` = uma vez por semana), dias do mês (`último` = uma vez por
 mês) ou "última sexta". O resgate acontece uma vez dentro de cada janela, num instante sorteado
@@ -129,8 +140,36 @@ diárias às 10h, 15h e 23h; as semanais no domingo às 23h (a semana vira na se
 último dia do mês às 23h; Jornada e metas às 10h e 23h. "Resgatar tudo agora" resgata na hora o que
 estiver ligado, sem gastar as janelas.
 
-Fazer as tarefas — ginásio, giros de Despertar, Shards, EV Workout, profissões, PvP — fica de fora:
-cada uma gasta ou destrói alguma coisa, e por enquanto o dono quis só resgatar.
+Fazer as tarefas fica com a ferramenta **Tarefas**, abaixo; o Eventos só resgata.
+
+### Tarefas
+
+Faz as tarefas diárias, semanais e mensais (e as missões de contribuição da guilda) que não pedem
+equipe, num horário próprio (padrão 14:00 e 22:00, antes do resgate das 23h). Cada parte tem a sua
+caixa:
+
+- **Forja** — a Stone elemental do Ferreiro, que gasta 10 Fragmentos de Pedra (os da Mina) e
+  nenhum dólar; forja o que falta da tarefa de "criar itens" mais atrasada. A forja **falha** (30%
+  de acerto no nível 1 do Ferreiro, sobe com o nível), e a falha gasta os Fragmentos sem contar para
+  a tarefa: por isso há "Forjas por rodada, no máximo" (padrão 10, ou 100 Fragmentos). "Guardar
+  Fragmentos" deixa um tanto de lado.
+- **Shards** — transforma em Shard o que falta da tarefa, **só comum repetido**: nunca shiny,
+  travado, inicial, Ditto, quem está na equipe ou num time guardado, raro para cima, e o melhor de
+  cada espécie sempre fica. No máximo 10 por rodada. Não se desfaz.
+- **Giros de Despertar** — o "refinar Shard" do jogo: gira o Shard mais baixo, comendo um igual (ou o segundo mais
+  baixo come o primeiro); um Shard perto do teto da raridade o jogo recusa girar. Não
+  mexe em Pokémon e não gasta dólar. A tarefa conta pedidos, então é um giro por pedido.
+- **Safari** — com ticket (vem aos 100 pontos do dia), abre uma corrida solo na primeira região
+  aberta.
+- **Doar dólar à guilda** — desligado de início. Doa a caixa escolhida ($25.000 ou $250.000) só
+  enquanto houver missão de contribuição aberta e só se o saldo continuar acima de "Só doar se
+  sobrar $". Diamante nunca: a ponte confere a moeda na lista do jogo antes de doar. Se uma doação
+  não fizer a missão andar, a ferramenta desliga a doação e avisa.
+
+Ficam de fora: Ginásio, Elite Four e PvP (pedem equipe; o Ginásio do dia já faz quando houver),
+PokéBomber e Tactics (partidas ao vivo contra outras pessoas), Creche (pede Ditto e 48 h por ovo),
+EV Workout (pede 10 Stones do mesmo tipo) e o Mercado (não entra na extensão). "Ataque o World
+Boss" anda com a caixa da raid do Eventos.
 
 ### Cassino
 

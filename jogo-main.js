@@ -89,6 +89,17 @@
     'quests.claimAll',
     'goals.list',
     'goals.claimAll',
+    // Missões da guilda: ler e resgatar. guild.buy gasta pontos e não entra; guild.donate cru não
+    // entra porque há doação em diamante: doar é só pela ação `guild.doarDolares`, abaixo.
+    'guild.get',
+    'guild.claimAll',
+    // Tarefas (17/12/2026, pedido do dono): a Forja com Fragmentos, o giro de Shard e o Safari.
+    'profession.craft.list',
+    'profession.craft.make',
+    'awakening.shardSpin',
+    'awakening.refineStatus',
+    'safari.overview',
+    'safari.solo',
     // profissões: só ver e pegar o que a Fazenda e a Mina produziram
     'profession.facility.view',
     'profession.facility.collect',
@@ -288,6 +299,19 @@
       const { avisos } = await comAvisos(() => st.enterRaid());
       return { ok: true, avisos };
     },
+    /**
+     * Doar à guilda, SÓ em dólar. A opção é conferida na lista do próprio jogo antes de doar: uma
+     * opção de diamante, desconhecida ou esgotada hoje é recusada aqui, seja quem for que peça.
+     */
+    async 'guild.doarDolares'({ optionId } = {}) {
+      const c = await obterCliente();
+      if (!c) throw new Error('o jogo ainda não terminou de carregar');
+      const g = await chamarComRitmo(c, 'guild.get', {});
+      const opcao = ((g?.data || g)?.donations || []).find((o) => o && o.id === optionId);
+      if (!opcao || opcao.currency !== 'gold') throw new Error('só se doa em dólar');
+      if (opcao.available === false || Number(opcao.usesToday) >= Number(opcao.dailyLimit)) throw new Error('essa doação já acabou hoje');
+      return chamarComRitmo(c, 'guild.donate', { optionId: opcao.id });
+    },
     async 'cacada.estado'() {
       const h = await obterCacada();
       if (!h) throw new Error('o jogo ainda não carregou as caçadas');
@@ -360,7 +384,7 @@
    */
   const ESPACO = 1100;
   const TENTATIVAS = [1500, 3000, 6000];
-  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|casino\.get|awakening\.(config|preview|history))/;
+  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|profession\.craft\.list|safari\.overview|awakening\.refineStatus|guild\.get|casino\.get|awakening\.(config|preview|history))/;
   const filas = new Map();
   const aCaminho = new Map();
   const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));
