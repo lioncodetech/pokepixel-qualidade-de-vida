@@ -1,5 +1,12 @@
 # PokePixel — qualidade de vida
 
+## 2.4 — vender quando a caixa encher
+
+A **Venda rápida** ganhou "Quando a caixa encher": ao chegar na quantidade que você escolher (550 de
+fábrica, de 600), transforma alguns em Shard (10) e vende o resto, só das raridades marcadas ali.
+Nasce desligado. Épico, lendário e mítico podem ser marcados nesse gatilho, com confirmação; na venda
+comum continuam travados. O painel também não passa mais da altura da tela.
+
 ## 2.3 — aviso do Arquipélago Laranja
 
 O **Eventos** ganhou a caixa "Avisar quando o Arquipélago Laranja abrir": um cartão no alto da tela
@@ -112,9 +119,23 @@ um IV total. **Procurar** só lê e mostra o que iria e quanto rende; **Vender**
 de até 250 (o máximo do jogo), e só dá por feito se o saldo subiu. A venda fica na **Recompra** da
 loja do jogo. Pode rodar sozinha a cada tantos minutos ou em horários.
 
-Nunca vão: épico, lendário e mítico; shiny; travados; o inicial; Ditto; a equipe; quem está num time
+Nunca vão: épico, lendário e mítico (salvo a exceção abaixo); shiny; travados; o inicial; Ditto; a equipe; quem está num time
 guardado no Times; e os Pokémon trazidos da conta antiga enquanto o jogo os mantém presos.
 Vender itens ainda não: o formato da chamada não foi medido.
+
+**Quando a caixa encher** (20/12/2026): a caixa guarda no máximo 600 (medido). Ligado, este
+gatilho olha a quantidade a cada minuto e, ao chegar no número escolhido (550 de fábrica), transforma
+alguns em Shard (10) e vende o resto, em lotes de 250. Sai só o que for das raridades marcadas ali —
+todas aparecem, comum e raro já vêm marcadas — e só da caixa, nunca da bolsa. Viram Shard os de
+melhor qualidade, porque o Shard nasce da qualidade e a venda paga igual. Shard não tem volta.
+
+É o único lugar onde épico, lendário e mítico podem sair, e marcar um deles pede confirmação. As
+outras proteções continuam todas, e o nível e o IV máximos do painel valem aqui também. "Ver o que
+sairia" só lê e conta. Nasce desligado, ligar pede confirmação, e importar um arquivo não liga nem
+destrava épico para cima. A conta é `planoDaCaixa`, pura e com testes.
+Medido em 20/12/2026, com o limite em 150: de 218 na caixa, 10 raros viraram 10 Shards (136 a 139) e
+190 foram vendidos por $34.200; ficaram os 18 épicos, a bolsa e a equipe. A venda em mais de um lote
+(acima de 250) ainda não foi vista no jogo.
 
 ### Ginásio do dia
 

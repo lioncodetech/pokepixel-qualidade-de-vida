@@ -315,6 +315,49 @@ test('Venda: uma escolha guardada por fora não destrava épico para cima', () =
   assert.deepEqual(venda.qualidadesValidas('mitico'), []);
 });
 
+test('Venda: caixa cheia — os melhores viram Shard, o resto vende, e só as raridades marcadas', () => {
+  const { planoDaCaixa, caixaValida } = venda;
+  const agora = 1;
+  const P = (id, quality, qualityMult, x = {}) => ({ id, speciesId: 'pidgey', level: 1, quality, qualityMult, ivs: { hp: 10 }, ...x });
+  const caixa = caixaValida({});
+  assert.deepEqual(caixa, { ligado: false, quando: 550, shards: 10, qualidades: ['comum', 'raro'] }, 'começa desligado, como o dono pediu');
+  const box = [
+    ...Array.from({ length: 530 }, (_, i) => P(`c${i}`, 'comum', 1.2 + i / 10000)),
+    ...Array.from({ length: 12 }, (_, i) => P(`r${i}`, 'raro', 1.31 + i / 1000)),
+    P('e', 'epico', 1.5), P('l', 'lendario', 1.6), P('m', 'mitico', 1.9), P('x', 'primordial', 2.1),
+    P('s', 'comum', 1.2, { shiny: true }), P('t', 'comum', 1.2, { locked: true }), P('d', 'raro', 1.39, { speciesId: 'ditto' }), P('time', 'raro', 1.4),
+  ];
+  const p = planoDaCaixa([...box, box[0]], caixa, {}, new Set(['time']), agora);
+  assert.equal(p.total, 550, 'repetido não conta duas vezes');
+  assert.deepEqual(p.shards.map((c) => c.id), ['r11', 'r10', 'r9', 'r8', 'r7', 'r6', 'r5', 'r4', 'r3', 'r2']);
+  assert.equal(p.vendas.length, 532);
+  const saem = new Set([...p.shards, ...p.vendas].map((c) => c.id));
+  assert.equal(saem.size, 542, 'ninguém vai para os dois lados');
+  for (const id of ['e', 'l', 'm', 'x', 's', 't', 'd', 'time']) assert.ok(!saem.has(id), `${id} fica`);
+  // Épico só sai se marcado aqui; as outras proteções continuam, e raridade desconhecida nunca sai.
+  const comEpico = planoDaCaixa([P('e', 'epico', 1.5), P('es', 'epico', 1.5, { shiny: true }), P('x', 'primordial', 2.1), P('c', 'comum', 1.2)], caixaValida({ shards: 0, qualidades: ['epico', 'primordial'] }));
+  assert.deepEqual([comEpico.shards.length, comEpico.vendas.map((c) => c.id)], [0, ['e']]);
+  // O nível e o IV do painel valem aqui.
+  const limites = planoDaCaixa([P('a', 'comum', 1.2, { level: 40 }), P('b', 'comum', 1.2, { ivs: { hp: 31, atk: 31 } })], caixa, { teto: 30, ivMax: 60 });
+  assert.deepEqual(limites.fica, { 'acima do nível': 1, 'IV alto': 1 });
+  assert.equal(planoDaCaixa(null, caixa).total, 0);
+  // Limites dos campos.
+  assert.deepEqual(caixaValida({ quando: 9999, shards: -3, qualidades: ['mitico', 'lixo'] }), { ligado: false, quando: 600, shards: 0, qualidades: ['mitico'] });
+  assert.equal(caixaValida({ quando: '' }).quando, 550, 'campo apagado volta ao padrão, não a 1');
+  assert.deepEqual(caixaValida({ qualidades: [] }).qualidades, [], 'desmarcar tudo continua desmarcado');
+});
+
+test('Venda: caixa cheia — só a caixa, pela fila, relendo antes; importar não liga nem destrava', () => {
+  const fonte = ler('venda-rapida.js');
+  const bloco = fonte.slice(fonte.indexOf('const planejarCaixa = async'), fonte.indexOf("$('[data-cver]').addEventListener"));
+  assert.match(bloco, /planoDaCaixa\(pc\?\.box, cfg\.caixa, cfg, guardar\)/);
+  assert.ok(!bloco.includes('.bag'), 'a bolsa não entra');
+  assert.match(bloco, /plano\.total < cfg\.caixa\.quando\) return;/);
+  assert.match(bloco, /await comVez\(esvaziarCaixa\)/);
+  assert.match(bloco, /if \(!\(veio > 0\)\) return;/, 'venda que não rendeu para a rodada');
+  assert.match(fonte, /cfg\.caixa = \{ \.\.\.caixa, ligado: false, qualidades: qualidadesValidas\(caixa\.qualidades\) \};/);
+});
+
 test('Venda: vende em lotes do jogo, pela fila, confere pelo saldo, e importar não liga', () => {
   const fonte = ler('venda-rapida.js');
   assert.equal(venda.LOTE, 250, 'o máximo de uma venda no jogo');

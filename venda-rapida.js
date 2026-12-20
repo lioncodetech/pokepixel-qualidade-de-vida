@@ -12,10 +12,18 @@
 //                             na equipe
 //
 // O QUE ESTA FERRAMENTA PROTEGE, ALÉM DO JOGO. Tudo o que a tela do jogo protege, e mais:
-//   - épico, lendário e mítico **nunca** — a trava está no filtro, não só na caixa desmarcada;
+//   - épico, lendário e mítico **nunca** na venda comum — a trava está no filtro, não só na caixa
+//     desmarcada. A única exceção é "Quando a caixa encher", abaixo, e só para a raridade que o
+//     dono marcar ali;
 //   - quem está num time guardado no Times;
 //   - o inicial também pela origem (`starter_gift`), não só pela marca;
 //   - os Pokémon trazidos da conta antiga enquanto o jogo os mantém presos (`migrationLockUntil`).
+//
+// QUANDO A CAIXA ENCHER (20/12/2026, pedido do dono). A caixa (o PC) guarda 600: `state.sync` traz
+// `boxCount` e `storageMax`, medidos; a bolsa não entra na conta. Ao chegar na quantidade escolhida
+// (550), N viram Shard (`awakening.sacrifice`, até 250, SEM VOLTA) e o resto das raridades marcadas
+// é vendido em lotes. Só mexe na caixa, nunca na bolsa. Viram Shard os de maior `qualityMult`: o
+// Shard nasce da qualidade (1,20 → 120) e a venda paga igual ($180 do comum ao épico, medido).
 //
 // O QUE AINDA NÃO FAZ. Vender itens: a chamada existe (`shop.sell { items }`), mas o formato da
 // lista não foi medido — e vender coisa errada não tem volta.
@@ -37,6 +45,7 @@
   /**
    * Por que este Pokémon NÃO vai à venda — ou `''` se vai. Pura: é a conta que apaga Pokémon.
    * `cfg` = { qualidades, teto, ivMax }; `protegidos` = ids da equipe e dos times guardados.
+   * `cfg.todas` deixa valer épico para cima se marcado: só "Quando a caixa encher" o passa.
    */
   const motivoParaFicar = (c, cfg, protegidos = new Set(), agora = Date.now()) => {
     if (!c || !c.id) return 'sem id';
@@ -47,7 +56,7 @@
     if (c.speciesId === 'ditto') return 'Ditto';
     if (Number(c.migrationLockUntil) > agora) return 'trazido da conta antiga';
     const q = String(c.quality || '');
-    if (TRAVADAS.has(q) || !QUALIDADES.some((x) => x.id === q)) return 'qualidade protegida';
+    if ((TRAVADAS.has(q) && cfg.todas !== true) || !QUALIDADES.some((x) => x.id === q)) return 'qualidade protegida';
     if (!(cfg.qualidades || []).includes(q)) return 'qualidade não marcada';
     if (!(Number(c.level) <= Number(cfg.teto))) return 'acima do nível';
     if (Number(cfg.ivMax) > 0 && ivTotal(c) > Number(cfg.ivMax)) return 'IV alto';
@@ -58,8 +67,51 @@
   const qualidadesValidas = (lista) =>
     [...new Set((Array.isArray(lista) ? lista : []).filter((q) => QUALIDADES.some((x) => x.id === q && !x.travada)))];
 
+  /** O máximo da caixa e o padrão do gatilho. */
+  const CAIXA_MAX = 600;
+  const CAIXA_PADRAO = { ligado: false, quando: 550, shards: 10, qualidades: ['comum', 'raro'] };
+
+  /** As raridades de "Quando a caixa encher": aqui qualquer uma da lista pode ser marcada. Pura. */
+  const qualidadesDaCaixa = (lista) =>
+    [...new Set((Array.isArray(lista) ? lista : []).filter((q) => QUALIDADES.some((x) => x.id === q)))];
+
+  /** A configuração do gatilho, dentro dos limites; o que não presta vira o padrão. Pura. */
+  const caixaValida = (c) => {
+    const n = (v, min, max, p) => {
+      const x = v === '' || v === null || v === undefined ? NaN : Math.round(Number(v));
+      return Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : p;
+    };
+    return {
+      ligado: c?.ligado === true,
+      quando: n(c?.quando, 1, CAIXA_MAX, CAIXA_PADRAO.quando),
+      shards: n(c?.shards, 0, LOTE, CAIXA_PADRAO.shards),
+      qualidades: Array.isArray(c?.qualidades) ? qualidadesDaCaixa(c.qualidades) : [...CAIXA_PADRAO.qualidades],
+    };
+  };
+
+  /**
+   * O que sai da caixa: os `shards` de maior qualidade viram Shard e o resto vai à venda; o nível e
+   * o IV máximos do painel valem aqui também. Pura: é a conta que apaga Pokémon.
+   */
+  const planoDaCaixa = (box, caixa, { teto = 100, ivMax = 0 } = {}, protegidos = new Set(), agora = Date.now()) => {
+    const regra = { qualidades: caixa.qualidades, teto, ivMax, todas: true };
+    const vistos = new Set();
+    const vai = [];
+    const fica = {};
+    for (const c of box || []) {
+      if (!c?.id || vistos.has(c.id)) continue;
+      vistos.add(c.id);
+      const motivo = motivoParaFicar(c, regra, protegidos, agora);
+      if (motivo) fica[motivo] = (fica[motivo] || 0) + 1;
+      else vai.push(c);
+    }
+    vai.sort((a, b) => (Number(b.qualityMult) || 0) - (Number(a.qualityMult) || 0));
+    const n = Math.max(0, Math.min(Number(caixa.shards) || 0, LOTE));
+    return { shards: vai.slice(0, n), vendas: vai.slice(n), fica, total: vistos.size };
+  };
+
   if (typeof module === 'object' && module)
-    module.exports = { motivoParaFicar, qualidadesValidas, QUALIDADES, LOTE, ivTotal };
+    module.exports = { motivoParaFicar, qualidadesValidas, qualidadesDaCaixa, caixaValida, planoDaCaixa, QUALIDADES, LOTE, CAIXA_MAX, ivTotal };
   if (typeof PPX !== 'object' || !PPX) return;
 
   PPX.modulo({ id: 'venda-rapida', nome: 'Venda rápida', atalhos: 'Alt+D esconde · Alt+F mostra' }, () => {
@@ -78,6 +130,7 @@
     const lido = globalThis.PPX.lerChave(CHAVE, null) || {};
     const cfg = { ...PADRAO, ...lido, auto: { ...PADRAO.auto, ...(lido.auto || {}) } };
     cfg.qualidades = qualidadesValidas(cfg.qualidades);
+    cfg.caixa = caixaValida(lido.caixa);
     const gravar = () => globalThis.PPX.gravarChave(CHAVE, cfg);
 
     const moeda = (n) => Number(n || 0).toLocaleString('pt-BR');
@@ -129,12 +182,14 @@
 
     // ------------------------------------------------------------- o painel
 
-    const { corpo, dizer } = globalThis.PPX.painel({
+    const { el: janela, corpo, dizer } = globalThis.PPX.painel({
       id: 'venda-rapida',
       titulo: 'Venda rápida',
       largura: 290,
       canto: { right: '16px', top: '120px' },
     });
+    // Ela nasce a 120px do topo e ficou alta: sem este teto o fim sairia da tela, fora do alcance da rolagem.
+    janela.style.maxHeight = 'calc(100vh - 136px)';
     corpo.innerHTML = `
       <div class="nota">Vende da mochila e do depósito. Épico para cima, shiny, travados, o inicial, a equipe e os times guardados nunca vão.</div>
       <div data-qualidades style="display:flex;flex-wrap:wrap;gap:4px 10px"></div>
@@ -148,13 +203,24 @@
       <label data-minutos>Entre <input type="number" min="10" max="1440" data-min style="width:56px"> e <input type="number" min="10" max="1440" data-max style="width:56px"> min</label>
       <label data-horas>Horários <input data-horarios placeholder="08:00-09:00, 20:00-21:00" style="width:150px"></label>
       <div class="botoes"><button class="b" data-auto></button></div>
-      <div class="nota" data-proxima></div>`;
+      <div class="nota" data-proxima></div>
+      <div style="border-top:1px solid var(--ppx-borda);padding-top:6px;display:grid;gap:6px" data-caixa>
+        <label><input type="checkbox" data-cligado> <b>Quando a caixa encher</b></label>
+        <label>Ao chegar em <input type="number" min="1" max="${CAIXA_MAX}" data-cquando style="width:64px"> de ${CAIXA_MAX}</label>
+        <label>Virar Shard <input type="number" min="0" max="${LOTE}" data-cshards style="width:64px"> e vender o resto</label>
+        <div data-cqualidades style="display:flex;flex-wrap:wrap;gap:4px 10px"></div>
+        <div class="nota">Só as raridades marcadas aqui, e só da caixa, nunca da bolsa. Viram Shard os de melhor qualidade, sem volta. Valem o nível e o IV de cima.</div>
+        <div class="botoes"><button class="b" data-cver>Ver o que sairia</button></div>
+        <div class="nota" data-cestado></div>
+      </div>`;
     const $ = (s) => corpo.querySelector(s);
 
     $('[data-qualidades]').innerHTML = QUALIDADES.map(
       (q) =>
         `<label title="${q.travada ? 'Nunca vendido por esta ferramenta' : ''}"><input type="checkbox" data-q="${q.id}" ${q.travada ? 'disabled' : ''}> ${q.nome}${q.travada ? ' 🔒' : ''}</label>`,
     ).join('');
+
+    $('[data-cqualidades]').innerHTML = QUALIDADES.map((q) => `<label><input type="checkbox" data-cq="${q.id}"> ${q.nome}</label>`).join('');
 
     const editorDias = globalThis.PPX?.agenda?.montarControles({
       resumoDe: (dias) => globalThis.PPX.agenda.resumo({ dias, horarios: cfg.auto.horarios }),
@@ -186,6 +252,11 @@
       $('[data-auto]').textContent = cfg.auto.ligado ? 'Desligar' : 'Ligar';
       $('[data-vender]').disabled = ocupado || !achados.length;
       $('[data-procurar]').disabled = ocupado;
+      $('[data-cligado]').checked = cfg.caixa.ligado;
+      $('[data-cquando]').value = cfg.caixa.quando;
+      $('[data-cshards]').value = cfg.caixa.shards;
+      for (const el of corpo.querySelectorAll('[data-cq]')) el.checked = cfg.caixa.qualidades.includes(el.dataset.cq);
+      $('[data-cver]').disabled = ocupado;
     };
 
     const mostrarAchados = (r) => {
@@ -252,6 +323,7 @@
 
     corpo.addEventListener('change', (e) => {
       const t = e.target;
+      if (t.closest('[data-caixa]')) return mudarCaixa(t);
       if (t.dataset.q) {
         const s = new Set(cfg.qualidades);
         if (t.checked) s.add(t.dataset.q);
@@ -320,13 +392,105 @@
       agendar();
     });
 
+    // ------------------------------------------------------------- quando a caixa encher
+
+    const nomesDe = (ids) => QUALIDADES.filter((q) => ids.includes(q.id)).map((q) => q.nome).join(', ');
+    const contar = (lista) =>
+      QUALIDADES.map((q) => [q.nome, lista.filter((c) => c.quality === q.id).length])
+        .filter(([, n]) => n)
+        .map(([nome, n]) => `${n} ${nome}`)
+        .join(', ') || 'nenhum';
+    const estadoDaCaixa = (t) => ($('[data-cestado]').textContent = t);
+
+    const mudarCaixa = (t) => {
+      const c = cfg.caixa;
+      if (t.dataset.cq) {
+        const q = QUALIDADES.find((x) => x.id === t.dataset.cq);
+        // Épico para cima é o que esta ferramenta sempre protegeu: marcar pede um sim, uma vez.
+        const quer = t.checked && (!q.travada || confirm(`Deixar ${q.nome} da caixa ser vendido ou virar Shard sozinho? Shard não tem volta.`));
+        c.qualidades = quer ? qualidadesDaCaixa([...c.qualidades, q.id]) : c.qualidades.filter((x) => x !== q.id);
+        if (!c.qualidades.length) c.ligado = false;
+      } else if (t.matches('[data-cquando]')) c.quando = caixaValida({ quando: t.value }).quando;
+      else if (t.matches('[data-cshards]')) c.shards = caixaValida({ shards: t.value }).shards;
+      else if (t.matches('[data-cligado]')) {
+        c.ligado =
+          t.checked &&
+          c.qualidades.length > 0 &&
+          confirm(`Ao chegar em ${c.quando} na caixa, ${c.shards} viram Shard (sem volta) e o resto é vendido, sem perguntar de novo.\n\nRaridades: ${nomesDe(c.qualidades)}.`);
+        if (t.checked && !c.qualidades.length) dizer('Marque ao menos uma raridade antes de ligar.', true);
+      } else return;
+      gravar();
+      desenhar();
+      if (c.ligado) void olharCaixa();
+      else estadoDaCaixa('Desligado.');
+    };
+
+    /** Lê a caixa e faz o plano. Só lê. */
+    const planejarCaixa = async () => {
+      const [pc, guardar] = [await jogo.chamar('pc.box'), await protegidos()];
+      return planoDaCaixa(pc?.box, cfg.caixa, cfg, guardar);
+    };
+
+    const esvaziarCaixa = async () => {
+      const plano = await planejarCaixa();
+      // Relida já com a vez: se alguém esvaziou a caixa enquanto se esperava, não há o que fazer.
+      if (!cfg.caixa.ligado || plano.total < cfg.caixa.quando) return;
+      if (!plano.shards.length && !plano.vendas.length) return dizer(`Caixa com ${plano.total}, mas nada das raridades marcadas pode sair.`, true);
+      const partes = [];
+      if (plano.shards.length) {
+        dizer(`Caixa com ${plano.total}: transformando ${plano.shards.length} em Shard…`);
+        const r = await jogo.chamar('awakening.sacrifice', {
+          creature_ids: plano.shards.map((c) => c.id),
+          idempotency_key: `sacrifice-${globalThis.crypto.randomUUID()}`,
+        });
+        partes.push(`${Array.isArray(r?.removed) ? r.removed.length : 0} em Shard`);
+      }
+      let vendidos = 0;
+      let ganho = 0;
+      for (let i = 0; i < plano.vendas.length; i += LOTE) {
+        const lote = plano.vendas.slice(i, i + LOTE);
+        const veio = await vender(lote, dizer, { perguntar: false });
+        if (!(veio > 0)) return; // o `vender` já disse o que houve
+        vendidos += lote.length;
+        ganho += veio;
+      }
+      if (vendidos) partes.push(`${vendidos} vendidos por $${moeda(ganho)}`);
+      dizer(`Caixa esvaziada (tinha ${plano.total}): ${partes.join(', ')}.`);
+    };
+
+    const olharCaixa = async () => {
+      if (!cfg.caixa.ligado || ocupado) return;
+      try {
+        const st = await jogo.chamar('state.sync');
+        const tem = Number(st?.boxCount);
+        if (!Number.isFinite(tem)) return;
+        estadoDaCaixa(`Caixa: ${tem}/${Number(st.storageMax) || CAIXA_MAX}. Age ao chegar em ${cfg.caixa.quando}.`);
+        if (tem >= cfg.caixa.quando) await comVez(esvaziarCaixa);
+      } catch {
+        estadoDaCaixa('Ainda não consegui ler a caixa; tento de novo em instantes.');
+      }
+    };
+
+    $('[data-cver]').addEventListener('click', async () => {
+      try {
+        estadoDaCaixa('Lendo a caixa…');
+        const p = await planejarCaixa();
+        const fica = Object.entries(p.fica).map(([m, n]) => `${n} ${m}`).join(' · ');
+        estadoDaCaixa(`Caixa: ${p.total}. Virariam Shard: ${contar(p.shards)}. Seriam vendidos: ${contar(p.vendas)}.${fica ? ` Ficam: ${fica}.` : ''}`);
+      } catch (e) {
+        estadoDaCaixa(`Não consegui ler: ${e.message}`);
+      }
+    });
+    setInterval(() => void olharCaixa(), 60000);
+    setTimeout(() => void olharCaixa(), 10000);
+
     const botoes = globalThis.PPX?.config?.montarBotoes({
       id: 'venda-rapida',
       nome: 'Venda rápida',
       // O carimbo da última rodada é desta máquina; o resto é escolha da pessoa.
       coletar: () => {
         const { ultima, ...auto } = cfg.auto;
-        return { qualidades: cfg.qualidades, teto: cfg.teto, ivMax: cfg.ivMax, confirmar: cfg.confirmar !== false, auto };
+        return { qualidades: cfg.qualidades, teto: cfg.teto, ivMax: cfg.ivMax, confirmar: cfg.confirmar !== false, auto, caixa: { quando: cfg.caixa.quando, shards: cfg.caixa.shards, qualidades: cfg.caixa.qualidades } };
       },
       aplicar: (d) => {
         if (ocupado) throw new Error('espere a venda terminar antes de importar');
@@ -350,6 +514,9 @@
           dias: String(a.dias ?? '').slice(0, 200),
           ultima: cfg.auto.ultima,
         };
+        // Um arquivo também não liga o gatilho nem destrava épico para cima: isso se marca aqui.
+        const caixa = caixaValida(d?.caixa);
+        cfg.caixa = { ...caixa, ligado: false, qualidades: qualidadesValidas(caixa.qualidades) };
         editorDias?.escrever(cfg.auto.dias);
         gravar();
         desenhar();
