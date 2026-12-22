@@ -113,6 +113,7 @@ const NA_FILA = [
   'venda-rapida.js',
   'loja-rapida.js',
   'gym.js',
+  'batalhas.js',
   'escada.js',
   'arena.js',
   'rampage.js',

@@ -107,6 +107,28 @@
     'profession.facility.view',
     'profession.facility.collect',
     'profession.facility.collect_special',
+    // Resgates grátis (22/12/2026, pedido do dono). battlepass.buyPremium e pvp.queue ficam fora.
+    'battlepass.passes',
+    'battlepass.quests',
+    'battlepass.claimAll',
+    'pvp.missions',
+    'pvp.missionClaimAll',
+    'journey.status',
+    'journey.claim',
+    // Creche: ver e recolher o ovo pronto, e travar o filhote. Cruzar e acelerar gastam: fora.
+    'breeding.state',
+    'breeding.collect',
+    // Gastam só o que não serve para mais nada: o ticket de voto e o pacote preso à conta.
+    'votewheel.state',
+    'votewheel.spin',
+    'tcg.open',
+    // Elite 4 e Torre: só o caminho grátis. league.retry (sempre paga) e as compras da Torre
+    // (tower.infinite.buyExtra/buyPass, em diamantes) ficam fora de propósito.
+    'league.start',
+    'league.next',
+    'tower.infinite.state',
+    'tower.infinite.start',
+    'tower.infinite.challenge',
     'events.overview',
     'events.calendar',
     'rampage.info',
@@ -335,7 +357,21 @@
     async 'cacada.estado'() {
       const h = await obterCacada();
       if (!h) throw new Error('o jogo ainda não carregou as caçadas');
-      return { ativa: h.active === true, mapa: String(h.mapName || ''), viajando: h.travelling === true };
+      // `instance` é o lugar ESCOLHIDO (mapa e espécie), que o store guarda enquanto se caça.
+      const i = h.instance;
+      return {
+        ativa: h.active === true,
+        mapa: String(h.mapName || ''),
+        viajando: h.travelling === true,
+        lugar: i?.mapId && i?.speciesId ? { mapId: String(i.mapId), speciesId: String(i.speciesId) } : null,
+      };
+    },
+    /** Trava um Pokémon. Só trava: destravar fica com a pessoa, no jogo. */
+    async 'pokemon.travar'(params) {
+      const c = await obterCliente();
+      if (!c) throw new Error('o jogo ainda não terminou de carregar');
+      if (!params?.creatureId) throw new Error('falta dizer qual Pokémon travar');
+      return chamarComRitmo(c, 'creature.lock', { creatureId: String(params.creatureId), locked: true });
     },
     /**
      * Entrar numa caçada. Medido em 14/12/2026:
@@ -404,7 +440,7 @@
    */
   const ESPACO = 1100;
   const TENTATIVAS = [1500, 3000, 6000];
-  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|profession\.craft\.list|safari\.overview|awakening\.refineStatus|guild\.get|arq\.get|casino\.get|awakening\.(config|preview|history))/;
+  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|profession\.craft\.list|safari\.overview|awakening\.refineStatus|guild\.get|arq\.get|battlepass\.(passes|quests)|pvp\.missions$|journey\.status|breeding\.state|votewheel\.state|tower\.infinite\.state|casino\.get|awakening\.(config|preview|history))/;
   const filas = new Map();
   const aCaminho = new Map();
   const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));

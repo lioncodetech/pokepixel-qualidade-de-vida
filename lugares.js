@@ -57,7 +57,8 @@
 
   /**
    * Onde o treinador está: `{ mapa, alvo, lugar }` ou `null` fora de caçada.
-   * `lugar` é o do alvo do momento, se ele for desse mapa; senão, o primeiro lugar do mapa.
+   * `lugar` é o escolhido, que o store do jogo guarda; sem ele, o do alvo do momento, se for desse
+   * mapa; senão, o primeiro lugar do mapa. É para ele que se volta depois do Ginásio ou da raid.
    */
   const atual = async () => {
     const estado = await PPX.jogo.chamar('cacada.estado');
@@ -74,7 +75,11 @@
       mapa: estado.mapa,
       alvo,
       doMapa,
-      lugar: doMapa.find((s) => s.speciesId === alvo) || doMapa[0] || null,
+      lugar:
+        todos.find((s) => s.mapId === estado.lugar?.mapId && s.speciesId === estado.lugar?.speciesId) ||
+        doMapa.find((s) => s.speciesId === alvo) ||
+        doMapa[0] ||
+        null,
     };
   };
 
@@ -94,5 +99,38 @@
     }
   };
 
-  PPX.lugares = { ler, atual, entrar };
+  /**
+   * Volta para `lugar` se o treinador estiver fora de caçada. Já caçando, não mexe: o jogo ou a
+   * pessoa chegou primeiro. Devolve se viajou.
+   */
+  const voltar = async (lugar, dizer = () => {}) => {
+    const estado = await PPX.jogo.chamar('cacada.estado');
+    if (estado?.ativa || estado?.viajando) return false;
+    dizer('Voltando para a caçada…');
+    await entrar(lugar, dizer);
+    return true;
+  };
+
+  /**
+   * Está dentro da raid? `raid` vem de worldboss.state; estados lidos no cliente do jogo em
+   * 22/12/2026: scheduled e staging (preparação, ainda caçando), active (na arena). Pura.
+   */
+  const naRaid = (raid) =>
+    Boolean(raid) &&
+    raid.available !== false &&
+    (raid.state === undefined || ['scheduled', 'staging', 'active'].includes(raid.state)) &&
+    (raid.participating === true || Number(raid.queuePosition) > 0);
+
+  /**
+   * O que segura o treinador fora da caçada agora — 'no Safari', 'na raid' — ou ''. O Safari pausa
+   * a caçada e o próprio jogo a devolve no fim (texto do jogo, 22/12/2026): caçar no meio estragaria.
+   */
+  const foraPorque = async () => {
+    const s = await PPX.jogo.chamar('safari.overview').catch(() => null);
+    if ((s?.data || s)?.where === 'session') return 'no Safari';
+    const raid = (await PPX.jogo.chamar('worldboss.state').catch(() => null))?.raid;
+    return naRaid(raid) && raid.participating === true && raid.state === 'active' ? 'na raid do World Boss' : '';
+  };
+
+  PPX.lugares = { ler, atual, entrar, voltar, naRaid, foraPorque };
 })();

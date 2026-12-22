@@ -53,7 +53,7 @@
     const chave = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
     const equipeDeAtaque = async () => {
-      const t = cfg.time && (globalThis.PPX.times?.lista?.() || []).find((x) => x.nome === cfg.time);
+      const t = cfg.time && (globalThis.PPX.timesGuardados?.() || []).find((x) => x.nome === cfg.time);
       if (t) return t.ids;
       return ((await jogo.chamar('team.slots'))?.team || []).map((c) => c.id);
     };
@@ -145,7 +145,7 @@
     };
 
     const desenhar = () => {
-      const times = globalThis.PPX.times?.lista?.() || [];
+      const times = globalThis.PPX.timesGuardados?.() || [];
       $('[data-time]').innerHTML =
         `<option value="">a equipe que estiver</option>` + times.map((t) => `<option value="${escapar(t.nome)}">${escapar(t.nome)}</option>`).join('');
       $('[data-time]').value = times.some((t) => t.nome === cfg.time) ? cfg.time : '';

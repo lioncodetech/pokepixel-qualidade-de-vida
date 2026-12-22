@@ -52,9 +52,22 @@
 //     Largar a expedição gasta 1 `arquipelago_ticket` de quem larga; a quantidade vem do
 //     `inventory` do `state.sync`. Aqui só se LÊ e se avisa: entrar, largar e a loja ficam no jogo.
 //
-// Nada aqui gasta nem destrói: resgatar é de graça, e a raid não cobra entrada. FAZER as tarefas
-// (ginásio, despertar, shards, EV…) fica de fora de propósito — cada uma gasta ou destrói alguma
-// coisa, e o dono decidiu, em 17/12/2026, só resgatar por enquanto.
+// LIDO NO CÓDIGO DO JOGO em 22/12/2026, ainda NÃO medido numa conta:
+//
+//   battlepass.passes {} → { passes: [{ season: { id, name }, tiers: [{ free_claimable,
+//     premium_claimable }] }] } · battlepass.quests { pass_id } → { data: [{ completed, claimed }] }
+//     battlepass.claimAll { pass_id } → { claimed, tier_rewards, season_quests }   ("Resgatar tudo")
+//   pvp.missions {} → { missions: [{ id, completed, claimed }] } · pvp.missionClaimAll { key } → { claimed }
+//   journey.status {} → { enrolled, completed, expired, can_claim, next_day } · journey.claim { day, key }
+//     a Jornada de 7 dias, só de conta nova. A chave é a que o jogo usa: journey:<treinador>:<dia>.
+//   breeding.state {} → { now, slots: [{ eggId, ready, readyAt }] } · breeding.collect { eggId } →
+//     { creature, … }. O filhote é travado logo a seguir, para a venda automática não o levar.
+//   votewheel.state {} → { wheels: [{ id, name, tickets }] } · votewheel.spin { wheel, count, idempotencyKey }
+//   tcg.open { item_id, count, idempotency_key }   pacote 'tcg_pack_<coleção>[_loja]' da mochila
+//
+// Nada aqui destrói, e a raid não cobra entrada. Só duas linhas consomem alguma coisa, e o nome
+// delas diz o quê: o ticket de voto (que só serve para a roleta) e o pacote de cartas PRESO à conta
+// (o que se pode vender não é aberto).
 (() => {
   'use strict';
 
@@ -108,6 +121,35 @@
     if (!d.guild) return 0;
     return (Array.isArray(d.missions) ? d.missions : []).filter((m) => m && m.canClaim === true && m.claimed !== true).length;
   };
+
+  /** Há algo a resgatar neste passe? Níveis liberados (grátis ou premium) e missões. Pura. */
+  const passePronto = (passe, quests) =>
+    (passe?.tiers || []).filter((t) => t?.free_claimable === true || t?.premium_claimable === true).length +
+    (quests?.data || []).filter(pronta).length;
+
+  /** Os ovos prontos para recolher, pela hora do servidor. Pura. */
+  const ovosProntos = (creche) => {
+    const agora = Number(creche?.now) || 0;
+    return (creche?.slots || [])
+      .filter((s) => s?.eggId && (s.ready === true || (agora > 0 && Number(s.readyAt) > 0 && Number(s.readyAt) <= agora)))
+      .map((s) => s.eggId);
+  };
+
+  /** O dia da Jornada de 7 dias a coletar agora, ou 0. Pura. */
+  const diaDaJornada = (s) =>
+    s?.enrolled === true && !s.completed && !s.expired && s.can_claim === true ? Number(s.next_day) || 0 : 0;
+
+  /**
+   * Os pacotes de cartas que se podem abrir: só pilhas INTEIRAS presas à conta. Numa pilha mista
+   * não se sabe qual o jogo gastaria primeiro, e o que se vende é da pessoa decidir. Pura.
+   */
+  const pacotesPresos = (inventario) =>
+    (inventario || [])
+      .filter((x) => /^tcg_pack_[a-z0-9-]+(_loja)?$/i.test(String(x?.itemId)) && !x.locked && Number(x.qty) > 0 && Number(x.untradable) >= Number(x.qty))
+      .map((x) => ({ itemId: x.itemId, qty: Number(x.qty) }));
+
+  /** O máximo de giros ou de pacotes numa rodada: a vez não pode ficar presa numa pilha de 500. */
+  const POR_RODADA = 20;
 
   const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -168,6 +210,11 @@
     { id: 'coleta', nome: 'Fazenda e Mina (pegar tudo)', horarios: '09:00-09:10, 21:00-21:10', dias: '' },
     // As missões da guilda contam derrotas e capturas do dia: perto do fim do dia já estão cheias.
     { id: 'guilda', nome: 'Missões da guilda', horarios: '15:00-15:10, 23:00-23:10', dias: '' },
+    { id: 'passe', nome: 'Passe de Batalha e missões de PvP', horarios: '10:20-10:30, 23:20-23:30', dias: '' },
+    { id: 'ovos', nome: 'Recolher ovos prontos da Creche', horarios: '09:20-09:30, 15:20-15:30, 21:20-21:30', dias: '' },
+    { id: 'novatos', nome: 'Jornada de 7 dias (conta nova)', horarios: '11:00-11:10', dias: '' },
+    { id: 'votos', nome: 'Gastar os tickets de voto na roleta', horarios: '22:20-22:30', dias: '' },
+    { id: 'pacotes', nome: 'Abrir pacotes de cartas presos à conta', horarios: '22:35-22:45', dias: '' },
   ];
 
   /**
@@ -180,7 +227,7 @@
     for (const linha of LINHAS) {
       const g = l.agendas?.[linha.id];
       const antes =
-        linha.id === 'coleta' || linha.id === 'guilda' ? false : linha.id === 'extras' ? l.missoes === true || l.metas === true : l.tarefas === true;
+        linha.id === 'extras' ? l.missoes === true || l.metas === true : ['daily', 'weekly', 'monthly'].includes(linha.id) && l.tarefas === true;
       agendas[linha.id] = {
         ligado: g ? g.ligado === true : antes,
         horarios: typeof g?.horarios === 'string' ? g.horarios.slice(0, 200) : linha.horarios,
@@ -212,6 +259,11 @@
       questsProntas,
       coletaPronta,
       guildaPronta,
+      passePronto,
+      ovosProntos,
+      diaDaJornada,
+      pacotesPresos,
+      POR_RODADA,
       lerArquipelago,
       ticketsDoArquipelago,
       INSTALACOES,
@@ -233,6 +285,29 @@
     const NOMES = { daily: 'diárias', weekly: 'semanais', monthly: 'mensais' };
     let ocupado = false;
     let pontos = '';
+
+    /**
+     * A caçada de onde se saiu para a raid. No fim dela o jogo deixa o treinador na arena; quem o
+     * devolve é o relógio de minuto. Guardada, para atravessar um F5, e vale 3 horas.
+     */
+    const CHAVE_VOLTA = 'lioncode:eventos:volta';
+    let volta = globalThis.PPX.lerChave(CHAVE_VOLTA, null);
+    if (!volta?.lugar?.mapId || Date.now() - Number(volta.desde || 0) > 3 * 3600000) volta = null;
+    const guardarVolta = (v) => {
+      volta = v;
+      globalThis.PPX.gravarChave(CHAVE_VOLTA, v);
+    };
+    const voltarDaRaid = async (feito) => {
+      try {
+        if (await globalThis.PPX.lugares.voltar(volta.lugar, dizer)) feito.push('voltei da raid para a caçada');
+        guardarVolta(null);
+      } catch (e) {
+        // Três tentativas, uma por minuto: uma recusa que não passa não pode virar um laço.
+        const tentativas = (Number(volta.tentativas) || 0) + 1;
+        guardarVolta(tentativas >= 3 ? null : { ...volta, tentativas });
+        throw new Error(`voltar para a caçada depois da raid: ${e.message}`);
+      }
+    };
 
     const { corpo, dizer } = globalThis.PPX.painel({ id: 'eventos', titulo: 'Eventos', largura: 310, canto: { right: '16px', bottom: '16px' } });
     corpo.innerHTML = `
@@ -373,14 +448,80 @@
       if (saiu.length) feito.push(`${saiu.length} missão(ões) da guilda (+${saiu.reduce((n, m) => n + (Number(m.points) || 0), 0)} pts)`);
     };
 
-    const resgatar = (id, feito) =>
-      id === 'coleta'
-        ? coletar(feito)
-        : id === 'guilda'
-          ? resgatarGuilda(feito)
-          : id === 'extras'
-            ? resgatarExtras(feito)
-            : resgatarTarefas(id, feito);
+    const chave = () => globalThis.crypto.randomUUID();
+
+    /** O "Resgatar tudo" de cada passe ativo e o das missões de PvP. */
+    const resgatarPasse = async (feito) => {
+      for (const passe of (await jogo.chamar('battlepass.passes'))?.passes || []) {
+        const pass_id = passe?.season?.id;
+        if (!pass_id || !passePronto(passe, await jogo.chamar('battlepass.quests', { pass_id }))) continue;
+        const r = await jogo.chamar('battlepass.claimAll', { pass_id });
+        if (Number(r?.claimed) > 0) feito.push(`${r.claimed} recompensa(s) do passe ${passe.season.name || ''}`.trim());
+      }
+      if (((await jogo.chamar('pvp.missions'))?.missions || []).some(pronta)) {
+        const r = await jogo.chamar('pvp.missionClaimAll', { key: chave() });
+        if (Number(r?.claimed) > 0) feito.push(`${r.claimed} missão(ões) de PvP`);
+      }
+    };
+
+    /** Recolhe os ovos prontos e trava cada filhote, para a venda e os Shards não o levarem. */
+    const recolherOvos = async (feito) => {
+      for (const eggId of ovosProntos(await jogo.chamar('breeding.state'))) {
+        const c = (await jogo.chamar('breeding.collect', { eggId }))?.creature;
+        feito.push(`ovo recolhido${c?.speciesId ? ` (${c.speciesId})` : ''}`);
+        if (!c?.id) throw new Error('recolhi um ovo, mas o jogo não disse qual Pokémon nasceu: trave-o na mochila');
+        await jogo.chamar('pokemon.travar', { creatureId: c.id }).catch((e) => {
+          throw new Error(`o filhote nasceu mas não ficou travado (${e.message}): trave-o na mochila`);
+        });
+      }
+    };
+
+    const coletarJornada = async (feito) => {
+      const day = diaDaJornada(await jogo.chamar('journey.status'));
+      if (!day) return;
+      const treinador = (await jogo.chamar('state.sync'))?.trainer?.id;
+      if (!treinador) throw new Error('o jogo não disse quem é o treinador');
+      await jogo.chamar('journey.claim', { day, key: `journey:${treinador}:${day}` });
+      feito.push(`dia ${day} da Jornada`);
+    };
+
+    const girarVotos = async (feito) => {
+      let giros = 0;
+      try {
+        for (const roda of (await jogo.chamar('votewheel.state'))?.wheels || [])
+          for (let n = Math.floor(Number(roda.tickets) || 0); n > 0 && giros < POR_RODADA; n -= 1) {
+            await jogo.chamar('votewheel.spin', { wheel: roda.id, count: 1, idempotencyKey: chave() });
+            giros += 1;
+          }
+      } finally {
+        if (giros) feito.push(`${giros} giro(s) na roleta de votos`);
+      }
+    };
+
+    const abrirPacotes = async (feito) => {
+      let abertos = 0;
+      try {
+        for (const p of pacotesPresos((await jogo.chamar('state.sync'))?.inventory))
+          for (let n = p.qty; n > 0 && abertos < POR_RODADA; n -= 1) {
+            await jogo.chamar('tcg.open', { item_id: p.itemId, count: 1, idempotency_key: chave() });
+            abertos += 1;
+          }
+      } finally {
+        if (abertos) feito.push(`${abertos} pacote(s) de cartas`);
+      }
+    };
+
+    const RESGATES = {
+      coleta: coletar,
+      guilda: resgatarGuilda,
+      extras: resgatarExtras,
+      passe: resgatarPasse,
+      ovos: recolherOvos,
+      novatos: coletarJornada,
+      votos: girarVotos,
+      pacotes: abrirPacotes,
+    };
+    const resgatar = (id, feito) => (RESGATES[id] ? RESGATES[id](feito) : resgatarTarefas(id, feito));
 
     /** Faz as `ids` pedidas, uma vez, com a vez. `minuto` são o presente e a raid, de minuto em minuto. */
     const rodar = async ({ ids = [], minuto = false, avisarVazio = false } = {}) => {
@@ -390,20 +531,28 @@
       try {
         const lidos = minuto ? await ler() : null;
         const fazer = minuto ? tarefas({ cfg, ...lidos }) : [];
-        if (!fazer.length && !ids.length) return true;
+        const raidAcabou = Boolean(volta && lidos && !globalThis.PPX.lugares.naRaid(lidos.chefe?.raid));
+        if (!fazer.length && !ids.length && !raidAcabou) return true;
         soltar = await globalThis.PPX.esperarAVez(MINHA_VEZ, dizer);
         if (!soltar) return false;
         const feito = [];
+        const falhas = [];
         if (fazer.includes('diario')) {
           const r = await jogo.chamar('daily.claim');
           feito.push(`presente do dia${r?.reward?.display_name ? ` (${r.reward.display_name})` : ''}`);
         }
-        for (const id of ids) await resgatar(id, feito);
+        // Um resgate que falha não leva os outros com ele.
+        for (const id of ids)
+          await resgatar(id, feito).catch((e) => falhas.push(`${LINHAS.find((l) => l.id === id)?.nome || id}: ${e.message}`));
+        if (raidAcabou && !fazer.includes('chefe')) await voltarDaRaid(feito);
         if (fazer.includes('chefe')) {
+          const lugar = (await globalThis.PPX.lugares.atual().catch(() => null))?.lugar;
+          if (lugar) guardarVolta({ lugar, desde: Date.now() });
           const r = await jogo.chamar('worldboss.entrar');
           feito.push(`raid do World Boss${r?.avisos?.length ? ` (${r.avisos.at(-1)})` : ''}`);
         }
-        if (feito.length) dizer(`Feito: ${feito.join(', ')}.`);
+        if (falhas.length) dizer(`${feito.length ? `Feito: ${feito.join(', ')}. ` : ''}Não consegui: ${falhas.join('; ')}.`, true);
+        else if (feito.length) dizer(`Feito: ${feito.join(', ')}.`);
         else if (avisarVazio) dizer('Nada novo para resgatar.');
         await ler();
         return true;
@@ -537,7 +686,7 @@
     // O presente e a raid: um minuto basta — a raid abre com uma preparação, e o presente vale o
     // dia todo. Os resgates com horário têm os seus próprios relógios, acima.
     setInterval(() => {
-      if (cfg.diario || cfg.chefe) void rodar({ minuto: true });
+      if (cfg.diario || cfg.chefe || volta) void rodar({ minuto: true });
     }, 60000);
     void ler().catch(() => {});
 

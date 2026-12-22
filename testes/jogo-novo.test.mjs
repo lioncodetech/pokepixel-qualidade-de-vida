@@ -145,7 +145,7 @@ test('as refeitas estão no manifest, no menu e fora da lista de espera', () => 
   const manifest = JSON.parse(ler('manifest.json'));
   const todos = manifest.content_scripts.flatMap((b) => b.js);
   const nucleo = ler('nucleo.js');
-  for (const [id, arquivo] of [['times', 'times.js'], ['cacadas', 'cacadas.js'], ['escada', 'escada.js'], ['loja-rapida', 'loja-rapida.js'], ['venda-rapida', 'venda-rapida.js'], ['gym', 'gym.js'], ['rampage', 'rampage.js'], ['eventos', 'eventos.js'], ['tarefas', 'tarefas.js'], ['cassino', 'cassino.js'], ['ocultar-popups', 'ocultar-popups.js'], ['raridades', 'raridades.js'], ['layout-padrao', 'layout-padrao.js'], ['arena', 'arena.js'], ['senha', 'senha.js']]) {
+  for (const [id, arquivo] of [['times', 'times.js'], ['cacadas', 'cacadas.js'], ['escada', 'escada.js'], ['loja-rapida', 'loja-rapida.js'], ['venda-rapida', 'venda-rapida.js'], ['gym', 'gym.js'], ['batalhas', 'batalhas.js'], ['rampage', 'rampage.js'], ['eventos', 'eventos.js'], ['tarefas', 'tarefas.js'], ['cassino', 'cassino.js'], ['ocultar-popups', 'ocultar-popups.js'], ['raridades', 'raridades.js'], ['layout-padrao', 'layout-padrao.js'], ['arena', 'arena.js'], ['senha', 'senha.js']]) {
     assert.ok(todos.includes(arquivo), `${arquivo} no manifest`);
     assert.ok(todos.indexOf('painel.js') < todos.indexOf(arquivo), 'o painel carrega antes');
     assert.ok(todos.indexOf('lugares.js') < todos.indexOf(arquivo), 'os lugares carregam antes');
@@ -443,7 +443,7 @@ test('Eventos: cada resgate tem a sua agenda, e os padrões caem antes de cada v
   const caixa = { exports: {} };
   new Function('module', ler('agenda.js'))(caixa);
   const agenda = caixa.exports;
-  assert.deepEqual(eventos.LINHAS.map((l) => l.id), ['daily', 'weekly', 'monthly', 'extras', 'coleta', 'guilda']);
+  assert.deepEqual(eventos.LINHAS.map((l) => l.id), ['daily', 'weekly', 'monthly', 'extras', 'coleta', 'guilda', 'passe', 'ovos', 'novatos', 'votos', 'pacotes']);
   for (const l of eventos.LINHAS)
     assert.ok(agenda.valida({ modo: 'horarios', horarios: l.horarios, dias: l.dias }), `${l.nome}: o padrão não vale`);
   // Quinta, 17/12/2026, 11:00: a diária cai às 15h de hoje, a semanal no domingo 23h, a mensal no
@@ -464,7 +464,7 @@ test('Eventos: cada resgate tem a sua agenda, e os padrões caem antes de cada v
 test('Eventos: quem vinha de dez em dez minutos chega com as mesmas coisas ligadas', () => {
   const de = eventos.migrar({ diario: true, tarefas: true, missoes: false, metas: true, chefe: false, ultimasRecompensas: 5 });
   assert.equal(de.diario, true);
-  assert.deepEqual(Object.fromEntries(Object.entries(de.agendas).map(([k, v]) => [k, v.ligado])), { daily: true, weekly: true, monthly: true, extras: true, coleta: false, guilda: false });
+  assert.deepEqual(Object.fromEntries(Object.entries(de.agendas).map(([k, v]) => [k, v.ligado])), { daily: true, weekly: true, monthly: true, extras: true, coleta: false, guilda: false, passe: false, ovos: false, novatos: false, votos: false, pacotes: false });
   assert.equal(de.agendas.daily.horarios, '10:00-10:10, 15:00-15:10, 23:00-23:10');
   assert.equal(eventos.migrar({}).agendas.daily.ligado, false, 'novo começa desligado');
   assert.equal(eventos.migrar(null).agendas.weekly.dias, 'dom');
@@ -566,7 +566,7 @@ test('Eventos: resgatar não gasta — a ponte não deixa fazer as tarefas por a
   for (const c of chamadas)
     assert.match(
       c,
-      /^(daily\.(status|claim)|dailyTasks\.(list|claimAll)|quests\.(list|claimAll)|goals\.(list|claimAll)|guild\.(get|claimAll)|worldboss\.(state|entrar)|arq\.get|state\.sync|profession\.facility\.(view|collect|collect_special))$/,
+      /^(daily\.(status|claim)|dailyTasks\.(list|claimAll)|quests\.(list|claimAll)|goals\.(list|claimAll)|guild\.(get|claimAll)|worldboss\.(state|entrar)|arq\.get|state\.sync|profession\.facility\.(view|collect|collect_special)|battlepass\.(passes|quests|claimAll)|pvp\.(missions|missionClaimAll)|journey\.(status|claim)|breeding\.(state|collect)|pokemon\.travar|votewheel\.(state|spin)|tcg\.open)$/,
       `${c} não é leitura nem resgate`,
     );
   // Da Fazenda e da Mina só se vê e se pega: melhorar, evoluir, trocar de trabalhador e acelerar

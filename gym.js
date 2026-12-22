@@ -158,9 +158,14 @@
       } finally {
         try {
           if (timeAntes && globalThis.PPX.times) await globalThis.PPX.times.usar({ nome: 'o time de antes', ids: timeAntes }, dizer);
+        } catch (e) {
+          dizer(`Não consegui devolver o time: ${e.message}`, true);
+        }
+        // À parte: um erro no time não pode deixar o treinador parado na cidade.
+        try {
           if (voltarPara) await globalThis.PPX.lugares.entrar(voltarPara, dizer);
         } catch (e) {
-          dizer(`Não consegui devolver tudo como estava: ${e.message}`, true);
+          dizer(`Não consegui voltar para a caçada: ${e.message}`, true);
         }
         if (soltar) soltar();
         ocupado = false;
@@ -202,7 +207,7 @@
     }
 
     const desenhar = () => {
-      const times = globalThis.PPX.times?.lista?.() || [];
+      const times = globalThis.PPX.timesGuardados?.() || [];
       $('[data-time]').innerHTML =
         `<option value="">a equipe que estiver</option>` +
         times.map((t) => `<option value="${escapar(t.nome)}">${escapar(t.nome)}</option>`).join('');

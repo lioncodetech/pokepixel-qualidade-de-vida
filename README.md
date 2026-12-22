@@ -1,5 +1,17 @@
 # PokePixel — qualidade de vida
 
+## 2.5 — escada com times, Elite 4 e Torre
+
+- **Os times guardados voltaram a ser protegidos** na Venda rápida e nos Shards: desde a 2.0 (Venda)
+  e a 2.2 (Tarefas) a lista vinha sem os Pokémon, e eles podiam ir embora.
+- **Escada**: fila de vários times, um depois do outro, até o nível final.
+- **Quem sai da caçada volta para ela**, inclusive depois da raid do World Boss.
+- **Elite 4 e Torre**: ferramenta nova, só com as tentativas grátis.
+- **Eventos**: Passe de Batalha e missões de PvP, ovos prontos da Creche, Jornada de 7 dias, tickets
+  de voto e pacotes de cartas presos à conta. Tudo nasce desligado.
+
+As batalhas e os resgates novos foram lidos no código do jogo e testados com um jogo simulado.
+
 ## 2.4 — vender quando a caixa encher
 
 A **Venda rápida** ganhou "Quando a caixa encher": ao chegar na quantidade que você escolher (550 de
@@ -144,6 +156,21 @@ novo pede equipe de 3 a 6 Pokémon e nível mínimo) e desafia só com a **tenta
 Nunca paga, nem com dólar nem com diamante. Sai da caçada, monta o time escolhido, luta, e devolve
 time e caçada. Pode rodar sozinho em horários.
 
+### Elite 4 e Torre
+
+Faz as batalhas que têm tentativa grátis, com o time escolhido, e no fim devolve o time e a caçada
+(22/12/2026). Marque uma ou as duas:
+
+- **Elite 4**: uma tentativa grátis por semana em cada região que a conta abriu (a semana vira na
+  segunda, 00h de Brasília). Luta membro a membro até vencer ou perder. Recomeçar depois de uma
+  derrota é pago, e isso ela não faz;
+- **Battle Tower**: sobe até o número de andares pedido por rodada (padrão 10) e continua dali na
+  rodada seguinte. Começar e vencer não gastam nada; a derrota gasta uma das tentativas grátis do
+  mês. Uma derrota encerra a rodada, e uma tentativa comprada com diamantes nunca é usada.
+
+Não começa com uma luta aberta, no Safari ou na raid. Pode rodar sozinha em horários, e nasce
+desligada. Enquanto luta, a caçada fica parada. **Lida no código do jogo, ainda não medida numa conta.**
+
 ### Rampage
 
 Mostra o elemento e os chefes do dia, as tentativas e o dano. **Entrar agora** faz uma tentativa
@@ -152,7 +179,7 @@ fim. Pode rodar sozinha, uma tentativa por janela de horário.
 
 ### Eventos
 
-Cada coisa tem a sua caixa; nada disso gasta:
+Cada coisa tem a sua caixa; nada disso gasta dólar nem diamante:
 
 - **presente diário** (o calendário de 28 dias), assim que libera;
 - **tarefas diárias, semanais e mensais** (17/12/2026): as concluídas e não resgatadas de cada aba,
@@ -168,7 +195,18 @@ Cada coisa tem a sua caixa; nada disso gasta:
 - **missões da guilda** (17/12/2026): as que o jogo marca como prontas (10.000 derrotas e 500
   capturas no dia, contribuição, andares de dungeon na semana…), pelo "Resgatar todas" do jogo. Sem
   guilda, não faz nada. Doar e comprar na loja da guilda gastam e ficam de fora; padrão 15:00 e 23:00;
-- **raid do World Boss**: entra quando abre;
+- **Passe de Batalha e missões de PvP** (22/12/2026): o "Resgatar tudo" de cada passe ativo e das
+  missões de PvP prontas. Não ativa o Premium nem entra em partida;
+- **ovos da Creche** (22/12/2026): recolhe os prontos e **trava o filhote** na hora, para a Venda
+  rápida e os Shards não o levarem. Se não conseguir travar, avisa. Não cruza nem acelera;
+- **Jornada de 7 dias** (22/12/2026): o presente do dia, só para conta nova;
+- **tickets de voto** (22/12/2026): gasta-os na roleta, que é a única coisa para que servem, até 20
+  por rodada. Votar continua com você;
+- **pacotes de cartas** (22/12/2026): abre só os presos à conta, até 20 por rodada. Uma pilha com
+  algum pacote que se possa vender não é tocada;
+- **raid do World Boss**: entra quando abre e, quando ela termina, volta para a caçada de onde saiu
+  (22/12/2026). O jogo deixa o treinador parado na arena; a volta sai em até um minuto. Se você já
+  estiver caçando, não mexe;
 - **aviso do Arquipélago Laranja** (18/12/2026): só avisa, não entra. Um cartão laranja aparece no
   alto da tela, e fica até você fechar, quando o evento abre (sexta a domingo) e quando a guilda abre
   a expedição da semana. Ele diz as tentativas que sobram e quantos tickets você tem, porque largar
@@ -178,7 +216,7 @@ Cada coisa tem a sua caixa; nada disso gasta:
   largar, emprestar Pokémon e a loja do Arquipélago ficam no jogo.
 
 O presente e a raid são conferidos a cada minuto. **Tarefas diárias, semanais, mensais, "Jornada e
-metas", "Fazenda e Mina" e "Missões da guilda"** têm cada uma a sua agenda (17/12/2026): as janelas de horário que você quiser, separadas por
+metas", "Fazenda e Mina" e "Missões da guilda" e os cinco de 22/12/2026** têm cada uma a sua agenda (17/12/2026): as janelas de horário que você quiser, separadas por
 vírgula — `10:00-10:10, 15:00-15:10, 23:00-23:10` — e os dias, pelo mesmo calendário da Loja e da
 Venda: todo dia, dias da semana (`dom` = uma vez por semana), dias do mês (`último` = uma vez por
 mês) ou "última sexta". O resgate acontece uma vez dentro de cada janela, num instante sorteado
@@ -213,7 +251,7 @@ caixa:
   sobrar $". Diamante nunca: a ponte confere a moeda na lista do jogo antes de doar. Se uma doação
   não fizer a missão andar, a ferramenta desliga a doação e avisa.
 
-Ficam de fora: Ginásio, Elite Four e PvP (pedem equipe; o Ginásio do dia já faz quando houver),
+Ficam de fora: Ginásio e Elite Four (têm ferramenta própria), PvP (contra outras pessoas),
 PokéBomber e Tactics (partidas ao vivo contra outras pessoas), Creche (pede Ditto e 48 h por ovo),
 EV Workout (pede 10 Stones do mesmo tipo) e o Mercado (não entra na extensão). "Ataque o World
 Boss" anda com a caixa da raid do Eventos.
@@ -276,8 +314,16 @@ treinador anda na tela e o topo mostra a caçada ativa, como pelo botão do jogo
 
 ### Escada de caçadas
 
-Escolha o aluno (ou deixe o de menor nível) e ligue. De tempos em tempos a Escada lê o nível dele e,
-se houver uma caçada mais alta que ele aguenta, troca para ela; ao chegar ao nível final, desliga-se.
+Escolha o aluno (ou deixe o de menor nível) e ligue. De tempos em tempos a Escada lê o nível dele,
+põe-no para lutar e, se houver uma caçada mais alta que ele aguenta, troca para ela; se a de agora for
+forte demais para ele, desce. Ao chegar ao nível final (100 de fábrica), desliga-se.
+
+**Vários times** (22/12/2026): adicione à fila os times guardados no Times, na ordem que quiser. A
+Escada treina o primeiro até todos os Pokémon dele chegarem ao nível final, monta o seguinte e
+continua; no fim do último, desliga-se. Dentro do time luta sempre o de menor nível, porque no jogo só
+o Pokémon ativo ganha a experiência (os outros só recebem parte com o Exp Share, depois da Elite 4).
+Time com Pokémon que já não existe é pulado, com aviso.
+
 Por enquanto escolhe só por nível. A escolha por tipo da 1.41 dependia de dados do jogo antigo e
 volta quando os do jogo novo forem medidos.
 

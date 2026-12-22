@@ -32,7 +32,7 @@
     .ppx-painel>header{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--ppx-borda);cursor:move;user-select:none}
     .ppx-painel>header strong{flex:1;font-size:13px}
     .ppx-painel>header button{border:0;background:none;color:var(--ppx-suave);font-size:16px;cursor:pointer;padding:0 2px}
-    .ppx-painel .corpo{display:grid;gap:8px;padding:10px}
+    .ppx-painel .corpo{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
     .ppx-painel.minimizado .corpo{display:none}
     .ppx-painel label{display:flex;align-items:center;gap:6px;color:#c3ccda;font-size:12px}
     .ppx-painel input,.ppx-painel select{flex:1;min-width:0;border:1px solid var(--ppx-borda);border-radius:6px;background:var(--ppx-campo);color:var(--ppx-texto);padding:5px;font:inherit}

@@ -70,6 +70,19 @@
   if (typeof module === 'object' && module) module.exports = { plano };
   if (typeof PPX !== 'object' || !PPX) return;
 
+/**
+ * Os times guardados, inteiros: `[{ nome, ids }]`. `PPX.times.lista()` dá só os NOMES, e quem a leu
+ * como se desse os times (Venda, Tarefas, Ginásio, Arena) ficou sem ids: a proteção "time guardado"
+ * não protegia ninguém (até 22/12/2026). Lê do armazenamento, fora do módulo, para a proteção valer
+ * mesmo com a ferramenta Times desligada.
+ */
+PPX.timesGuardados = () => {
+  const v = PPX.lerChave('lioncode:times:v2', []);
+  return (Array.isArray(v) ? v : [])
+    .filter((t) => t && typeof t.nome === 'string' && Array.isArray(t.ids))
+    .map((t) => ({ nome: t.nome, ids: [...t.ids] }));
+};
+
 PPX.modulo({ id: 'times', nome: 'Times', atalhos: 'Alt+T esconde · Alt+Y mostra' }, () => {
   'use strict';
 

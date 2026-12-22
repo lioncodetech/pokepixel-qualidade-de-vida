@@ -275,7 +275,8 @@
       const ids = new Set();
       const slots = await jogo.chamar('team.slots');
       for (const t of slots?.team || []) ids.add(t.id);
-      for (const t of globalThis.PPX.times?.lista?.() || []) for (const id of t.ids || []) ids.add(id);
+      // Sem `?.` de propósito: sem saber os times guardados, melhor falhar do que apagar.
+      for (const t of globalThis.PPX.timesGuardados()) for (const id of t.ids) ids.add(id);
       return ids;
     };
 
