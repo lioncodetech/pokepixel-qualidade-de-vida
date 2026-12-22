@@ -278,6 +278,9 @@
     { id: 'times', nome: 'Times', atalhos: 'Alt+T esconde · Alt+Y mostra' },
     { id: 'gym', nome: 'Ginásio do dia', atalhos: 'Alt+G esconde · Alt+H mostra' },
     { id: 'batalhas', nome: 'Elite 4 e Torre', atalhos: 'configuração pelo menu (Alt+Q)' },
+    { id: 'pvp', nome: 'PvP ranqueada', atalhos: 'configuração pelo menu (Alt+Q)' },
+    { id: 'guilda', nome: 'Guerra e Masmorra', atalhos: 'configuração pelo menu (Alt+Q)' },
+    { id: 'cruzamento', nome: 'Cruzamento', atalhos: 'configuração pelo menu (Alt+Q)' },
     { id: 'cacadas', nome: 'Caçadas', atalhos: 'Alt+W esconde · Alt+E mostra' },
     { id: 'escada', nome: 'Escada de caçadas', atalhos: 'Alt+U esconde · Alt+I mostra' },
     { id: 'raridades', nome: 'Raridades', atalhos: 'Alt+A esconde · Alt+S mostra' },
@@ -303,7 +306,7 @@
    * as que ainda não foram refeitas **não arrancam**, e o menu diz porquê em vez de as esconder.
    * Cada uma entra nesta lista no dia em que for refeita e medida no jogo novo.
    */
-  const NO_JOGO_NOVO = new Set(['times', 'cacadas', 'escada', 'loja-rapida', 'venda-rapida', 'gym', 'batalhas', 'rampage', 'eventos', 'tarefas', 'cassino', 'ocultar-popups', 'raridades', 'sem-grafico', 'layout-padrao', 'arena', 'senha']);
+  const NO_JOGO_NOVO = new Set(['times', 'cacadas', 'escada', 'loja-rapida', 'venda-rapida', 'gym', 'batalhas', 'pvp', 'guilda', 'cruzamento', 'rampage', 'eventos', 'tarefas', 'cassino', 'ocultar-popups', 'raridades', 'sem-grafico', 'layout-padrao', 'arena', 'senha']);
   const modulos = CATALOGO.map((f) => ({
     ...f,
     legado: !NO_JOGO_NOVO.has(f.id),

@@ -107,7 +107,7 @@
     'profession.facility.view',
     'profession.facility.collect',
     'profession.facility.collect_special',
-    // Resgates grátis (22/12/2026, pedido do dono). battlepass.buyPremium e pvp.queue ficam fora.
+    // Resgates grátis (22/12/2026, pedido do dono). battlepass.buyPremium fica fora.
     'battlepass.passes',
     'battlepass.quests',
     'battlepass.claimAll',
@@ -115,7 +115,8 @@
     'pvp.missionClaimAll',
     'journey.status',
     'journey.claim',
-    // Creche: ver e recolher o ovo pronto, e travar o filhote. Cruzar e acelerar gastam: fora.
+    // Creche: ver e recolher o ovo pronto, e travar o filhote. Acelerar gasta: fora. Cruzar é só
+    // pela ação `creche.cruzar`, abaixo, que recusa qualquer item.
     'breeding.state',
     'breeding.collect',
     // Gastam só o que não serve para mais nada: o ticket de voto e o pacote preso à conta.
@@ -129,6 +130,27 @@
     'tower.infinite.state',
     'tower.infinite.start',
     'tower.infinite.challenge',
+    // PvP ranqueada (22/12/2026, pedido do dono). Aceitar é só pela ação `pvp.aceitar`; duelo
+    // (aposta), desistência e a loja ficam fora.
+    'pvp.state',
+    'pvp.queue',
+    'pvp.cancel',
+    'pvp.ready',
+    // Guerra das guildas: a parte do membro, e inscrever a guilda. Loja, prioridade, sugestões da
+    // liderança e retirar o que está posto ficam fora.
+    'gvg.home',
+    'gvg.guild.entry',
+    'gvg.guild.enroll',
+    'gvg.register',
+    'gvg.prep.state',
+    'gvg.prep.place',
+    'gvg.war',
+    'gvg.attack',
+    // Masmorra da guilda. dungeon.call (avisa os outros membros) e dungeon.use (itens) ficam fora.
+    'dungeon.get',
+    'dungeon.join',
+    'dungeon.start',
+    'dungeon.leave',
     'events.overview',
     'events.calendar',
     'rampage.info',
@@ -287,6 +309,9 @@
   };
   const RAMPAGE = ['rampage', /^store-hub\.svelte-[\w-]+\.js$/, ['enter', 'forfeit', 'saveTeam', 'loadBox']];
   const CHEFE = ['worldboss', /^guild-hall\.svelte-[\w-]+\.js$/, ['enterRaid', 'leaveRaid', 'goArena']];
+  // Lidos no código em 22/12/2026: a masmorra mora no mesmo arquivo do World Boss; o PvP, no seu.
+  const MASMORRA = ['masmorra', /^guild-hall\.svelte-[\w-]+\.js$/, ['enterDungeon', 'exitToHall', 'backToHall']];
+  const PVP = ['pvp', /^pvp\.svelte-[\w-]+\.js$/, ['toggleQueue', 'forfeit', 'close']];
   // O store das janelas do jogo (medido em 18/12/2026, em `game.svelte-…`): `windows` é a lista
   // das abertas, `closeWindow(id)` é o que o X de cada janela chama, e `trainer` existe depois do login.
   const JANELAS = ['janelas', /^game\.svelte-[\w-]+\.js$/, ['closeWindow', 'focusWindow', 'mountWindow']];
@@ -366,6 +391,49 @@
         lugar: i?.mapId && i?.speciesId ? { mapId: String(i.mapId), speciesId: String(i.speciesId) } : null,
       };
     },
+    /** Aceita a partida da vez, e SÓ se for ranqueada, sem aposta: um duelo pode valer diamante. */
+    async 'pvp.aceitar'({ matchId } = {}) {
+      const c = await obterCliente();
+      if (!c) throw new Error('o jogo ainda não terminou de carregar');
+      const m = (await chamarComRitmo(c, 'pvp.state', {}))?.match;
+      if (!m || m.id !== matchId || m.status !== 'accepting') throw new Error('essa partida já não espera resposta');
+      if (m.mode !== 'ranked' || m.cup || Number(m.bet?.amount) > 0) throw new Error('só se aceita ranqueada');
+      return chamarComRitmo(c, 'pvp.accept', { matchId: m.id });
+    },
+    /** Fecha o resultado e volta da arena na tela, como o botão do jogo, mas sem abrir a janela do PvP. */
+    async 'pvp.fechar'({ matchId } = {}) {
+      const c = await obterCliente();
+      if (!c) throw new Error('o jogo ainda não terminou de carregar');
+      await chamarComRitmo(c, 'pvp.ack', { matchId });
+      const st = await obterStore(...PVP);
+      if (st?.match?.id === matchId) await st.close();
+      return { ok: true };
+    },
+    /** Leva o treinador, na tela, para a expedição em que ele já está inscrito. */
+    async 'masmorra.entrar'() {
+      const st = await obterStore(...MASMORRA);
+      if (!st) throw new Error('o jogo ainda não carregou a masmorra');
+      if (!st.inDungeon) await st.enterDungeon();
+      return { ok: true };
+    },
+    /**
+     * Cruzar, SÓ em dólar. Os itens vão vazios, e a prévia do próprio jogo tem de confirmar que nada
+     * é consumido e que o preço cabe em `maximo`; prévia em formato desconhecido é recusa.
+     */
+    async 'creche.cruzar'({ firstId, secondId, dittoId, slot, maximo } = {}) {
+      const c = await obterCliente();
+      if (!c) throw new Error('o jogo ainda não terminou de carregar');
+      const pedido = { firstId: String(firstId || ''), secondId: String(secondId || ''), dittoId: String(dittoId || ''), slot: Number(slot) || 0, knot: false, bracelet: '', everstoneParent: '', eggMoveParent: '' };
+      if (!pedido.firstId || Boolean(pedido.secondId) === Boolean(pedido.dittoId)) throw new Error('falta dizer quais são os pais');
+      const { quote, blocked } = (await chamarComRitmo(c, 'breeding.preview', pedido)) || {};
+      if (blocked || !quote) throw new Error(String(blocked?.message || 'o jogo recusou este par'));
+      if (!Array.isArray(quote.items) || quote.items.length) throw new Error('este cruzamento gastaria item');
+      const custo = quote.gold_cost;
+      if (typeof custo !== 'number' || !(custo >= 0)) throw new Error('o jogo não disse o preço');
+      if (!(custo <= Number(maximo))) throw new Error(`custa ${custo} dólares, acima do limite`);
+      await chamarComRitmo(c, 'breeding.breed', { ...pedido, key: crypto.randomUUID() });
+      return { ok: true, custo };
+    },
     /** Trava um Pokémon. Só trava: destravar fica com a pessoa, no jogo. */
     async 'pokemon.travar'(params) {
       const c = await obterCliente();
@@ -440,7 +508,7 @@
    */
   const ESPACO = 1100;
   const TENTATIVAS = [1500, 3000, 6000];
-  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|profession\.craft\.list|safari\.overview|awakening\.refineStatus|guild\.get|arq\.get|battlepass\.(passes|quests)|pvp\.missions$|journey\.status|breeding\.state|votewheel\.state|tower\.infinite\.state|casino\.get|awakening\.(config|preview|history))/;
+  const LEITURA = /^(server|state|features|daily\.status|catalog|dex|pc|bonus|stamina|team\.slots|team\.presets$|hunt\.(list|info|status|species)|gym\.(overview|current|order|future)|shop\.prefs|events\.(overview|calendar)|rampage\.(info|state|log|team\.box|team\.recommend)|worldboss\.state|dailyTasks\.list|quests\.list|goals\.list|profession\.facility\.view|profession\.craft\.list|safari\.overview|awakening\.refineStatus|guild\.get|arq\.get|battlepass\.(passes|quests)|pvp\.(missions|state)$|gvg\.(home|war|guild\.entry|prep\.state)$|dungeon\.get$|journey\.status|breeding\.state|votewheel\.state|tower\.infinite\.state|casino\.get|awakening\.(config|preview|history))/;
   const filas = new Map();
   const aCaminho = new Map();
   const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));

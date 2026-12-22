@@ -114,6 +114,9 @@ const NA_FILA = [
   'loja-rapida.js',
   'gym.js',
   'batalhas.js',
+  'pvp.js',
+  'guilda.js',
+  'cruzamento.js',
   'escada.js',
   'arena.js',
   'rampage.js',
@@ -134,6 +137,7 @@ const NA_FILA = [
  * por este teste.
  */
 const FORA = {
+  'rodadas.js': 'é a peça comum de PvP, Guilda e Cruzamento; cada um pede a vez com o seu nome',
   'nucleo.js': 'é a própria fila, e o menu',
   'nucleo-main.js': 'ponte para o mundo da página, não age',
   'jogo-main.js':

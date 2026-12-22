@@ -80,8 +80,8 @@ export const abrir = (m, arquivo) => {
   m.PPX.modulo = (_i, fn) => fn();
   m.PPX.painel = () => ({ corpo: el('corpo'), dizer: (t) => (m.disse = t) });
   const documento = { activeElement: null, createElement: () => el(), documentElement: el('html'), getElementById: () => null };
-  new Function('PPX', 'globalThis', 'document', 'addEventListener', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'module', ler(arquivo))(
-    m.PPX, { PPX: m.PPX, crypto: globalThis.crypto }, documento, () => {}, (fn, ms) => relogios.push({ fn, ms }), () => {}, () => 0, () => {}, undefined,
+  new Function('PPX', 'globalThis', 'document', 'addEventListener', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'module', 'Date', ler(arquivo))(
+    m.PPX, { PPX: m.PPX, crypto: globalThis.crypto }, documento, () => {}, (fn, ms) => relogios.push({ fn, ms }), () => {}, () => 0, () => {}, undefined, m.Date || Date,
   );
   return { el, minuto: async () => (relogios.find((r) => r.ms === 60000).fn(), assentar()) };
 };

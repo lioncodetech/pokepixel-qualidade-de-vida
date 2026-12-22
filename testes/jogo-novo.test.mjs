@@ -145,7 +145,7 @@ test('as refeitas estão no manifest, no menu e fora da lista de espera', () => 
   const manifest = JSON.parse(ler('manifest.json'));
   const todos = manifest.content_scripts.flatMap((b) => b.js);
   const nucleo = ler('nucleo.js');
-  for (const [id, arquivo] of [['times', 'times.js'], ['cacadas', 'cacadas.js'], ['escada', 'escada.js'], ['loja-rapida', 'loja-rapida.js'], ['venda-rapida', 'venda-rapida.js'], ['gym', 'gym.js'], ['batalhas', 'batalhas.js'], ['rampage', 'rampage.js'], ['eventos', 'eventos.js'], ['tarefas', 'tarefas.js'], ['cassino', 'cassino.js'], ['ocultar-popups', 'ocultar-popups.js'], ['raridades', 'raridades.js'], ['layout-padrao', 'layout-padrao.js'], ['arena', 'arena.js'], ['senha', 'senha.js']]) {
+  for (const [id, arquivo] of [['times', 'times.js'], ['cacadas', 'cacadas.js'], ['escada', 'escada.js'], ['loja-rapida', 'loja-rapida.js'], ['venda-rapida', 'venda-rapida.js'], ['gym', 'gym.js'], ['batalhas', 'batalhas.js'], ['pvp', 'pvp.js'], ['guilda', 'guilda.js'], ['cruzamento', 'cruzamento.js'], ['rampage', 'rampage.js'], ['eventos', 'eventos.js'], ['tarefas', 'tarefas.js'], ['cassino', 'cassino.js'], ['ocultar-popups', 'ocultar-popups.js'], ['raridades', 'raridades.js'], ['layout-padrao', 'layout-padrao.js'], ['arena', 'arena.js'], ['senha', 'senha.js']]) {
     assert.ok(todos.includes(arquivo), `${arquivo} no manifest`);
     assert.ok(todos.indexOf('painel.js') < todos.indexOf(arquivo), 'o painel carrega antes');
     assert.ok(todos.indexOf('lugares.js') < todos.indexOf(arquivo), 'os lugares carregam antes');

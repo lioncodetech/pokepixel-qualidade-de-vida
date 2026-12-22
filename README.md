@@ -1,5 +1,11 @@
 # PokePixel — qualidade de vida
 
+## 2.6 — PvP, guerra e masmorra da guilda, cruzamento
+
+Três ferramentas novas, todas desligadas de fábrica: **PvP ranqueada**, **Guerra e Masmorra** e
+**Cruzamento** (só dólar, sem item). Escritas a partir do código do jogo; **ainda não vistas rodando
+no jogo de verdade**. No primeiro uso, clique em **Ler** e olhe junto.
+
 ## 2.5 — escada com times, Elite 4 e Torre
 
 - **Os times guardados voltaram a ser protegidos** na Venda rápida e nos Shards: desde a 2.0 (Venda)
@@ -156,6 +162,35 @@ novo pede equipe de 3 a 6 Pokémon e nível mínimo) e desafia só com a **tenta
 Nunca paga, nem com dólar nem com diamante. Sai da caçada, monta o time escolhido, luta, e devolve
 time e caçada. Pode rodar sozinho em horários.
 
+### PvP ranqueada
+
+Entra na fila, joga as partidas pedidas com o time escolhido e devolve a equipe. Para depois de N
+derrotas seguidas, porque derrota tira PDL. Se ninguém aparecer no prazo, sai da fila. A caçada
+continua durante a luta. Nunca aceita duelo (pode ter aposta), partida de torneio, nem desiste.
+
+### Guerra e Masmorra
+
+- **Guerra** (Torneio das Guildas): faz o que a fase do dia pede. Na inscrição, inscreve os seus seis
+  Pokémon (espécies diferentes; ficam reservados até os ataques abrirem); na preparação, põe os trios,
+  começando pela sugestão da liderança; nos ataques, faz os seus dois. Inscrever a **guilda** só com a
+  opção marcada, e só líder ou sub-líder consegue. Como as fases mudam ao longo dos dias, use um
+  horário diário.
+- **Masmorra**: entra na sala com o Pokémon de maior nível da equipe e espera alguém iniciar. Só sai
+  da caçada quando a expedição começa, e volta para ela no fim. Se ninguém iniciar no prazo, sai da
+  sala. Iniciar só com a opção marcada, com o mínimo de membros pedido. Não manda o aviso "Chamar a
+  guilda". Enquanto espera ou luta, as outras automações aguardam na fila.
+
+### Cruzamento
+
+Cruza no Centro de Criação pagando **só dólar**. A ponte manda todos os itens vazios e confere na
+prévia do jogo que nada será consumido e que o preço cabe no limite; senão, recusa. Há um preço
+máximo e uma reserva em dólares.
+
+**Cada cruzamento gasta 1 carga de cada pai, e carga não volta.** Por isso nunca usa a equipe, os times
+guardados, shiny nem inicial, e só usa travados e épico, lendário ou mítico se você marcar. O Ditto
+descansado vai primeiro, porque não gasta carga. O ovo pronto é recolhido pelo **Eventos** (linha dos
+ovos); com ela desligada, a chocadeira fica ocupada.
+
 ### Elite 4 e Torre
 
 Faz as batalhas que têm tentativa grátis, com o time escolhido, e no fim devolve o time e a caçada
@@ -196,9 +231,10 @@ Cada coisa tem a sua caixa; nada disso gasta dólar nem diamante:
   capturas no dia, contribuição, andares de dungeon na semana…), pelo "Resgatar todas" do jogo. Sem
   guilda, não faz nada. Doar e comprar na loja da guilda gastam e ficam de fora; padrão 15:00 e 23:00;
 - **Passe de Batalha e missões de PvP** (22/12/2026): o "Resgatar tudo" de cada passe ativo e das
-  missões de PvP prontas. Não ativa o Premium nem entra em partida;
+  missões de PvP prontas. Não ativa o Premium; jogar é na ferramenta PvP ranqueada;
 - **ovos da Creche** (22/12/2026): recolhe os prontos e **trava o filhote** na hora, para a Venda
-  rápida e os Shards não o levarem. Se não conseguir travar, avisa. Não cruza nem acelera;
+  rápida e os Shards não o levarem. Se não conseguir travar, avisa. Não acelera; cruzar é na ferramenta
+  Cruzamento;
 - **Jornada de 7 dias** (22/12/2026): o presente do dia, só para conta nova;
 - **tickets de voto** (22/12/2026): gasta-os na roleta, que é a única coisa para que servem, até 20
   por rodada. Votar continua com você;
@@ -251,8 +287,8 @@ caixa:
   sobrar $". Diamante nunca: a ponte confere a moeda na lista do jogo antes de doar. Se uma doação
   não fizer a missão andar, a ferramenta desliga a doação e avisa.
 
-Ficam de fora: Ginásio e Elite Four (têm ferramenta própria), PvP (contra outras pessoas),
-PokéBomber e Tactics (partidas ao vivo contra outras pessoas), Creche (pede Ditto e 48 h por ovo),
+Ficam de fora: Ginásio e Elite Four (têm ferramenta própria), PvP e Creche (idem),
+PokéBomber e Tactics (partidas ao vivo contra outras pessoas),
 EV Workout (pede 10 Stones do mesmo tipo) e o Mercado (não entra na extensão). "Ataque o World
 Boss" anda com a caixa da raid do Eventos.
 

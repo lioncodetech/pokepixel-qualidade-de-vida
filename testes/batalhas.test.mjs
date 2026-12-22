@@ -143,7 +143,7 @@ test('não começa por cima de uma luta nem no Safari', async () => {
 test('a ponte não deixa passar o que paga', () => {
   const ponte = ler('jogo-main.js');
   const lista = ponte.slice(ponte.indexOf('const PERMITIDOS'), ponte.indexOf(']);', ponte.indexOf('const PERMITIDOS')));
-  for (const proibido of ['league.retry', 'tower.infinite.buyExtra', 'tower.infinite.buyPass', 'battlepass.buyPremium', 'breeding.buy', 'breeding.breed', 'breeding.boostEgg', 'tcg.buy', 'creature.lock'])
+  for (const proibido of ['league.retry', 'tower.infinite.buyExtra', 'tower.infinite.buyPass', 'battlepass.buyPremium', 'breeding.buy', 'breeding.breed', 'breeding.boostEgg', 'tcg.buy', 'creature.lock', 'pvp.accept', 'pvp.duel', 'pvp.forfeit', 'gvg.shop.buy', 'gvg.withdraw', 'dungeon.call', 'dungeon.use'])
     assert.ok(!lista.includes(`    '${proibido}',`), proibido);
 });
 
